@@ -505,7 +505,7 @@
         "people",
         "list"
       ],
-      "summary": "contacts in the CRM, newest first; another client is found here, never in…",
+      "summary": "find contacts in the CRM by name or field",
       "effects": {
         "remote": "read",
         "local": "read"

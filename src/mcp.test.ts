@@ -17,6 +17,18 @@ const serve = () =>
     } as Parameters<typeof run>[1]),
   )
 
+it("an agent that asks to find a contact finds people list first", async () => {
+  const mcp = await serve()
+  try {
+    const found = (await mcp.call("b24_tools_search", { query: "find a contact" })).body as {
+      items: { command: string }[]
+    }
+    expect(found.items[0]?.command).toBe("people list")
+  } finally {
+    expect(await mcp.close()).toBe(0)
+  }
+})
+
 it("serves search, read and write, and runs a command through the CLI", async () => {
   const mcp = await serve()
   try {

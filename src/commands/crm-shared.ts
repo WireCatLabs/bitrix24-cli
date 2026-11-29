@@ -1,5 +1,13 @@
 import { isCliError } from "@wirecat/cli-base"
-import { type AccountKey, addCrmCommands, type CrmKind, type CrmRun, openCrmStore, outputFor } from "@wirecat/cli-core"
+import {
+  type AccountKey,
+  addCrmCommands,
+  type CrmKind,
+  type CrmRun,
+  openCrmStore,
+  outputFor,
+  overrideSharedContract,
+} from "@wirecat/cli-core"
 import { Command } from "commander"
 import { crmApiKeys } from "../api-keys.js"
 import { permissions } from "../config.js"
@@ -104,5 +112,10 @@ export const crmSharedCommands = (): Command[] => {
     files: true,
     account: B24_ACCOUNT,
   })
+  const list = holder.commands.find((one) => one.name() === "people")?.commands.find((one) => one.name() === "list")
+  if (list)
+    overrideSharedContract(list, "an agent asks to find a contact: Bitrix24 calls a person a contact.", (one) =>
+      one.summary("find contacts in the CRM by name or field"),
+    )
   return [...holder.commands]
 }
