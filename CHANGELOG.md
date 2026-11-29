@@ -2,6 +2,26 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.30.0 — 29.11.2026
+
+### Added
+
+- **WireCat Desktop reads b24's sign-in and MCP port from b24 itself.** The manifest (`b24 --wcat-describe`) now
+  names the MCP server's port, 8764, and the two ways to sign in: an inbound webhook, and a local application signed
+  in in the browser. The sign-in text Desktop shows is shorter, with no semicolon, and names the menu items as Bitrix24
+  does. Built on `@wirecat/cli-base` 1.2.0.
+
+### Fixed
+
+- **`b24 guide` steps now run as printed.** Every scenario step names the profile (`b24 work sync`). The first-sync
+  scenario no longer says a sync copies nothing until you choose users: it copies your own deals and leads, and the
+  colleagues' list is optional and must include your own id.
+- **The sign-in steps are on the install page**, with a check that it works and how to remove a profile. Usage keeps
+  one link to them. Troubleshooting is split by where the problem is, and has rows for a held sync and a colleague a
+  sync may not copy.
+- **bitrix24's package is smaller: it no longer carries its own copy of cli-core.** Built on @wirecat/cli-core 3.0.0
+  and @wirecat/cli-base 2.1.0. Needed for the WireCat store version 79 (memo became wcat).
+
 ## 0.29.0 — 28.11.2026
 
 ### Changed — may break callers
