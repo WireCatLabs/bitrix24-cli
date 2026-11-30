@@ -141,6 +141,8 @@ export const UNTESTED: { command: string; option?: string; reason: string }[] = 
     reason:
       "stops the detached server that `mcp server start` wrote a pid file for; cli-core tests mcpServerCommand, and no live scenario starts a server to stop",
   },
+  { command: "meetings sync", option: "--query", reason: SHARED_MEETINGS },
+  { command: "meetings sync", option: "--meeting", reason: SHARED_MEETINGS },
   { command: "meetings list", option: "--backend", reason: SHARED_MEETINGS },
   { command: "meetings list", option: "--limit", reason: SHARED_MEETINGS },
   { command: "meetings list", option: "--page", reason: SHARED_MEETINGS },
