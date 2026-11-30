@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**235 ✅ · 94 ⛔ · 0 ❌** — 112 commands, 217 options.
+**235 ✅ · 95 ⛔ · 0 ❌** — 112 commands, 218 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -174,6 +174,7 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `search all` | `--limit` | ✅ |  |
 | `search all` | `--page` | ✅ |  |
 | `search all` | `--exact` | ✅ |  |
+| `search all` | `--quick` | ⛔ | cli-core's search all; its search-all-quick tests drive it, and the flag only narrows the shared search |
 | `search all` | `--timezone` | ✅ |  |
 | `account remove` |  | ✅ |  |
 | `account remove` | `--keep-data` | ✅ |  |
