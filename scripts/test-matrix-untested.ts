@@ -20,6 +20,11 @@ const LONG_RUNNING = `starts an HTTP server or a background process that runs un
 
 export const UNTESTED: { command: string; option?: string; reason: string }[] = [
   {
+    command: "search all",
+    option: "--quick",
+    reason: "cli-core's search all; its search-all-quick tests drive it, and the flag only narrows the shared search",
+  },
+  {
     command: "sync",
     option: "--embed",
     reason:
