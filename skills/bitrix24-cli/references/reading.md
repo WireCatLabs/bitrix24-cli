@@ -3,6 +3,15 @@
 The profile rule, the store and the portal, and "missing is not absent" are in [SKILL.md](../SKILL.md). This file has
 the detail behind them.
 
+## Contents
+
+- [Query lists](#query-lists) · [By meaning](#by-meaning) · [Client files](#client-files)
+- [A deal or a lead](#a-deal-or-a-lead) · [Custom fields](#custom-fields)
+- [Activities, tasks and comments on a deal](#activities-tasks-and-comments-on-a-deal) · [Who is who](#who-is-who)
+- [Whose data the copy holds](#whose-data-the-copy-holds) ·
+  [Phones and e-mails of other people's clients are counted](#phones-and-e-mails-of-other-peoples-clients-are-counted)
+- [Pace](#pace)
+
 ## Query lists
 
 - `b24 work deals list status:open stage:"Quote sent" pipeline:Sales`. `b24 deals list --help` lists the fields.
