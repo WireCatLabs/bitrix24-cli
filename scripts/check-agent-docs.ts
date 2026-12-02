@@ -5,8 +5,9 @@ import { validateSkill } from "@wirecat/cli-core/testing"
 import { VERSION } from "../dist/version.js"
 import { createProgram } from "./command-program.ts"
 
-// An agent carries SKILL.md in every turn of its session, so the core stays near 2,000 tokens (WC-DOC-22).
-const MAX_SKILL_BYTES = 8_500
+// An agent carries SKILL.md in every turn of its session, so the core stays near 1,500 tokens (WC-DOC-22).
+const MAX_SKILL_BYTES = 6_144
+const MAX_REFERENCE_BYTES = 12_288
 
 const file = new URL("../skills/bitrix24-cli/SKILL.md", import.meta.url)
 const source = readFileSync(file, "utf8")
@@ -23,6 +24,8 @@ for (const name of readdirSync(references).filter((entry) => entry.endsWith(".md
   const reference = new URL(name, references)
   const text = frontmatter + readFileSync(reference, "utf8")
   assert.deepEqual(validateSkill(text, { file: reference.pathname, program }), [], `references/${name}`)
+  const bytes = Buffer.byteLength(readFileSync(reference))
+  assert.ok(bytes <= MAX_REFERENCE_BYTES, `references/${name} is ${bytes} bytes (at most ${MAX_REFERENCE_BYTES})`)
   assert.ok(source.includes(`](references/${name})`), `SKILL.md does not link references/${name}`)
 }
 process.stdout.write("skill, version and references: ok\n")
