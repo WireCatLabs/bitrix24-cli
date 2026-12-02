@@ -134,6 +134,10 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
   ([crm.mycompany.basic.list](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-my-company-basic-list-rest-v3.html)). REST 3.0 `crm.mycompany.basic.list`, which needs no CRM admin right and takes only `id`,
   `title` and the like, `=` and `in`: read whole by offset at the end of every round of companies, and listed in the
   id pass so it never marks them deleted. `crm.company.*` never returns them.
+- **The owner's mark wins** (NEED-2963 A, cli-private#565 slice 2). The sync marks the portal's own companies
+  `own_by: crm`; cli-core changes only that mark, never one the owner set (`wcat organizations update --own on|off`).
+  A company the owner marks outside the portal also gets the portal's users as employees and, through
+  `company-types`, its customers; one he says is not his gets none, though the portal lists it.
 - **Company type** ([dictionaries](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/dictionaries/index.html)). `typeId` goes to core as `type`; it means a relationship only through the owner's
   `crm.bitrix24:<portal>.company-types` setting.
 - **No parent company, no dates** ([fields-company](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/fields-company.html)). Bitrix24 has neither, so neither is stored.
