@@ -346,3 +346,72 @@ describe("relationships from the portal", () => {
     )
   })
 })
+
+describe("the owner's own company beside the portal's", () => {
+  const owned = async (store: MessageStore, ref: string) => {
+    const found = (await store.knowledge.organizations()).find((one) => one.ref === ref)
+    return { own: found?.own, ownBy: found?.ownBy }
+  }
+
+  it("marks the portal's own companies own_by crm, and keeps the owner's mark over them at every sync", async () => {
+    const { crm } = northstar()
+    await synced(crm)
+    const { store, organization } = await opened()
+    const own = await organization("Northstar Consulting")
+    expect(await owned(store, own)).toEqual({ own: true, ownBy: "crm" })
+    await store.knowledge.setOwnOrganization(own, true)
+    await resync(crm)
+    expect(await owned(store, own)).toEqual({ own: true, ownBy: "owner" })
+  })
+
+  it("leaves a company the owner says is not his out, though the portal lists it as its own", async () => {
+    const { crm } = northstar()
+    await synced(crm)
+    const { store, person, organization } = await opened()
+    const own = await organization("Northstar Consulting")
+    await store.knowledge.setOwnOrganization(own, false)
+    const report = await resync(crm)
+    expect(await owned(store, own)).toEqual({ own: false, ownBy: "owner" })
+    expect(await memberships(store, await person("emma@northstar.example"))).toEqual([
+      expect.objectContaining({ to: own, role: "employee", standing: "ended" }),
+    ])
+    expect(report.item.issues).toEqual(expect.arrayContaining([expect.objectContaining({ reason: "crm.own-unknown" })]))
+  })
+
+  it("makes the portal's users employees of a company the owner marked outside it, and withdraws them when unmarked", async () => {
+    const { crm } = northstar()
+    crm.deny("crm.mycompany.basic.list")
+    await synced(crm)
+    const { store, person } = await opened()
+    const emma = await person("emma@northstar.example")
+    expect(await memberships(store, emma)).toEqual([])
+    const northwind = await store.knowledge.addOrganization({ kind: "company", name: "Northwind", scope: "work" })
+    await store.knowledge.setOwnOrganization(northwind.ref, true)
+    await resync(crm)
+    expect(await memberships(store, emma)).toEqual([
+      expect.objectContaining({ to: northwind.ref, role: "employee", standing: "reported" }),
+    ])
+    await store.knowledge.setOwnOrganization(northwind.ref, false)
+    await resync(crm)
+    expect(await memberships(store, emma)).toEqual([
+      expect.objectContaining({ to: northwind.ref, role: "employee", standing: "ended" }),
+    ])
+  })
+
+  it("makes Acme a customer of a company the owner marked outside the portal, once he maps its company type", async () => {
+    const { crm } = northstar()
+    crm.deny("crm.mycompany.basic.list")
+    await synced(crm)
+    const { store, organization } = await opened()
+    const northwind = await store.knowledge.addOrganization({ kind: "company", name: "Northwind", scope: "work" })
+    await store.knowledge.setOwnOrganization(northwind.ref, true)
+    const setting = `crm.${PORTAL.provider}:${PORTAL.account}.company-types`
+    expect((await b24(["work", "config", "set", setting, "CUSTOMER=customer-of"])).code).toBe(0)
+    await resync(crm)
+    expect(await store.knowledge.relations(null, await organization("Acme Ltd"))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "customer-of", to: northwind.ref, standing: "reported" }),
+      ]),
+    )
+  })
+})
