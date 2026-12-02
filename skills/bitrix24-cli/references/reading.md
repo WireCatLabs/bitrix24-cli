@@ -5,7 +5,7 @@ the detail behind them.
 
 ## Query lists
 
-- `b24 work deals list status:open stage:"Quote sent" pipeline:Sales`. `b24 help deals list` lists the fields.
+- `b24 work deals list status:open stage:"Quote sent" pipeline:Sales`. `b24 deals list --help` lists the fields.
   `deals list` and `leads list` also take `updated:>=1d`, `created:>=30d`, `closed:>=7d` and `owner:` (`owner:me` is
   your own portal user), and `--format csv` prints a page as a table.
 - `people list` and `organizations list` filter by the portal's own fields too, by code or label. `people`,
@@ -91,6 +91,7 @@ unless the owner made the link.
 
 ## Phones and e-mails of other people's clients are counted
 
+Client data goes to the owner only: phones, e-mails and names never into logs, files, commits or other tools.
 A list gives them only for the webhook user's own clients (assigned to them, or on their deals and leads), unless
 the user is an administrator. `people show` or `organizations show` of anyone else gives them, at most 100 a day for
 the user and their agents together (reason `crm.foreign-contacts-spent` when spent). Show only the one the task
