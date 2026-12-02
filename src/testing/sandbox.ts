@@ -25,13 +25,17 @@ delete process.env.CLAUDECODE
 const MEMORY = "/dev/shm"
 const stores = existsSync(MEMORY) ? mkdtempSync(join(MEMORY, "b24-test-")) : tmpdir()
 
+// Opening a new store takes about 0.6 s, but Windows runners stall for over 10 s now and then, and vitest's
+// default hook limit is 10 s while CI gives each test 20 s.
+const STORE_OPEN_LIMIT_MS = 30_000
+
 beforeEach(async () => {
   const own = mkdtempSync(join(stores, "test-"))
   process.env.B24_STATE_DIR = join(own, "state")
   process.env.MESSAGING_STORE = join(own, "store.db")
   const { openB24Store } = await import("../store.js")
   await (await openB24Store(process.env)).close()
-})
+}, STORE_OPEN_LIMIT_MS)
 
 afterAll(() => {
   if (stores !== tmpdir()) rmSync(stores, { recursive: true, force: true })
