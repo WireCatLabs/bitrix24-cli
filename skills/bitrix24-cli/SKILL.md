@@ -1,6 +1,10 @@
 ---
 name: bitrix24-cli
-description: Use b24 to read and change a Bitrix24 portal's CRM - deals, leads, pipelines, contacts, companies, products and client files - with the owner's profile; deals and leads sync into the local WireCat store. Use when the owner asks how a deal stands, what is open or who a client is in Bitrix24, asks to create, move, close or change a CRM record, or to set b24 up.
+description: >-
+  Bitrix24 CRM through b24, with the owner's profile: sync deals and leads into the local WireCat store, create, move,
+  close or change a CRM record, and set b24 up. To read how a deal stands, what is open, who a client is or what was
+  said (even when the question names Bitrix24), start with `wcat search all`; b24's own search and reads are the
+  fallback when wcat is not installed.
 metadata:
   openclaw:
     requires:
@@ -19,8 +23,8 @@ robots that write to real clients. One call, one action: run it, read the answer
 > **Search with wcat first.** `wcat search all '<a few words>'` searches this tool's data together with mail, chats,
 > notes and every other source, and finds a deal by the words of its comments and calls too, and by their meaning once
 > `b24 <profile> sync --embed` has run; read a hit with what it prints. Use `b24` to bring deals and leads in (`sync`)
-> and to act (create, move, close); its custom fields are searched only by `b24`. `b24`'s own search is the fallback
-> when `wcat` is not installed (`command -v wcat` prints nothing).
+> and to act (create, move, close); its custom fields are searched only by `b24`. `b24`'s own search and reads are the
+> fallback when `wcat` is not installed (`command -v wcat` prints nothing).
 
 ## The profile
 
@@ -32,10 +36,9 @@ account command exits `2` and lists the profiles in `details.profiles`. Never pi
 `deals`, `leads`, `pipelines`, `stages` and `fields` read the local store, offline too; `people`, `organizations`,
 `products`, `users` and `files` ask the portal on every read. The ids below are made up.
 
-1. `b24 work store status --json`: how old the copy is. If it is old, `b24 work sync`, one at a time.
-2. What was said, promised or complained about: `wcat search all "<the question in plain words>" --json` (without wcat,
-   `b24 work search all`) finds deals and leads by the meaning of their comments, calls and tasks once `sync --embed`
-   has run.
+1. `wcat search all '<a few key words>' --compact`; open deals: `wcat deals list status:open`; one deal or client:
+   `wcat deals context <ref> --brief`, `wcat search people <name>`. Without wcat: `b24 work search all`, steps 4-6.
+2. `b24 work store status --json`: how old the copy is. If it is old, `b24 work sync`, one at a time.
 3. The board and the funnel: `b24 work pipelines show Sales --since-time 30d --json`.
 4. A list: `b24 work deals list status:open updated:>=7d --json=ref,title,stage,amount,currency`.
 5. One deal with its contacts, owner, stage history and activities: `b24 work deals show deal:12 --json`.
