@@ -2,6 +2,34 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.33.1 — 02.12.2026
+
+### Fixed
+
+- **Times show in your own time zone, with the offset.** Text lines print `2026-11-01 08:00 +01:00`, not a UTC time
+  with no mark, and `--compact` rows give the whole date with its year. A `--json` answer keeps every UTC field and
+  adds `<field>_local` beside it, such as `created_at_local`, with the zone in `meta.timezone`. Built on
+  @wirecat/cli-core 3.9.0 and @wirecat/cli-base 3.2.1 (were 3.8.13 and 3.1.4).
+- **`b24 commands` prints an index of the command groups** once the full list is too long for one screen;
+  `b24 commands <group>` lists that group's commands by section.
+- **The first `--help` screen is shorter.** "For agents: `b24 skill show`" sits right under the usage, and the list of
+  other WireCat tools is one `wcat search all` line and `wcat --help`.
+- **The skill's `references/reading.md` opens with a contents list**, as the guidance standard asks of a reference
+  over 100 lines, so an agent can jump to the part it needs.
+- **The skill sends "find a deal by what its notes say" to `wcat search all`.** It said wcat matches CRM records by
+  title only; wcat finds a deal by the words of its activities too, and by their meaning once
+  `b24 <profile> sync --embed` has built their vectors. `b24`'s own `search all` stays the fallback without wcat, and
+  the CRM's custom fields are searched only by `b24`.
+- **The agent skill is a 6 KB core that sends searches to `wcat` first.** `SKILL.md` keeps what b24 does, the profile
+  rule, the usual read in six steps, the write boundaries and the mistakes agents made in tests; the detail stays in
+  `references/`. It says `wcat search all` searches the CRM together with mail, chats and notes, and that `b24`'s own
+  `search all` is the one that finds deals by what their comments and calls mean. `pnpm check:agent-docs` now
+  allows 6,144 bytes for `SKILL.md` and 12,288 for each reference.
+- **Your own mark of a company wins over the portal's.** Built on @wirecat/cli-core 3.8.13 (was 3.6.0): a company you
+  mark as yours keeps `own_by: owner` at every sync, a company you say is not yours stays out though the portal lists
+  it as its own, and a company you mark outside the portal gets the portal's users as employees (withdrawn when you
+  unmark it) and its customers once you map the company type.
+
 ## 0.33.0 — 30.11.2026
 
 ### Added
