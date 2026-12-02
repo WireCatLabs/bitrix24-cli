@@ -1,5 +1,5 @@
 import { memoryKeyring } from "@wirecat/cli-base"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { FAKE_SECRET, fakePortal, ok, type PortalCall, type Reply } from "../testing/fake-portal.js"
 import { b24 } from "../testing/harness.js"
 
@@ -26,7 +26,12 @@ const listed = (ran: Awaited<ReturnType<typeof b24>>) =>
 const trusted = ({ untrusted: _, ...rest }: Record<string, unknown>) => rest
 
 describe("organizations: the list and show every portal noun shares", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it("list sends the query as REST 3.0 triples and answers shared organizations", async () => {
+    vi.stubEnv("TZ", "Europe/Madrid")
     const portal = fakePortal({ "crm.company.list": items([company(2), company(1)]) })
     const ran = await b24(
       ["work", "organizations", "list", "type:CUSTOMER", "assigned_to:7", "--limit", "1", "--json"],
@@ -50,7 +55,9 @@ describe("organizations: the list and show every portal noun shares", () => {
         person_ids: ["3", "4"],
         assigned_to: "7",
         created_at: "2026-11-01T07:00:00.000Z",
+        created_at_local: "2026-11-01T08:00:00.000+01:00",
         updated_at: "2026-11-02T07:00:00.000Z",
+        updated_at_local: "2026-11-02T08:00:00.000+01:00",
         url: "https://example.bitrix24.test/crm/company/details/1/",
         provider_metadata: {
           industryId: { label: "Industry", value: "IT" },

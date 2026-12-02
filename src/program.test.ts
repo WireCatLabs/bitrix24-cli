@@ -32,17 +32,21 @@ it("lists the required root commands and config", async () => {
 })
 
 it("lists a CRM kind's reads under Read and its writes under Write", async () => {
-  const { code, out } = await ran(["commands"])
-  expect(code).toBe(0)
-  const section = (line: string) =>
-    out
+  const index = await ran(["commands"])
+  const deals = await ran(["commands", "deals"])
+  expect(index.code).toBe(0)
+  expect(deals.code).toBe(0)
+  const section = (out: string, line: string) => {
+    expect(out).toContain(line)
+    return out
       .slice(0, out.indexOf(line))
       .match(/^(Read|Write|Automate|Set up|Other)$/gm)
       ?.at(-1)
-  expect(section("b24 deals list")).toBe("Read")
-  expect(section("b24 deals move")).toBe("Write")
-  expect(section("b24 sync")).toBe("Automate")
-  expect(out).not.toMatch(/^Other$/m)
+  }
+  expect(section(deals.out, "b24 deals list")).toBe("Read")
+  expect(section(deals.out, "b24 deals move")).toBe("Write")
+  expect(deals.out).not.toMatch(/^Other$/m)
+  expect(section(index.out, "\n  sync ")).toBe("Automate")
 })
 
 it("doctor answers without a config file", async () => {
