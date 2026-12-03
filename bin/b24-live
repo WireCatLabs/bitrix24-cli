@@ -491,10 +491,15 @@ if b24 deals delete "$deal" --yes --json=ref,removed; then
   echo "deleted $deal"
 else fail "exit $?"; fi
 if [[ "${comment:-}" =~ ^comment:([0-9]+)$ ]]; then
-  gone=$(b24 api call crm.timeline.comment.get --body "{\"id\":${BASH_REMATCH[1]}}" --json 2>&1 | grep '^{"' |
-    tail -n 1 | value error.code) || true
-  if [ "$gone" = not_found ]; then echo "ok: $comment went with its deal and contact"; else
-    fail "$comment is still on the portal after its deal and contact were deleted ('$gone')"
+  answer=$(b24 api call crm.timeline.comment.get --body "{\"id\":${BASH_REMATCH[1]}}" --json 2>&1 | grep '^{"' |
+    tail -n 1) || true
+  gone=$(printf '%s' "$answer" | value error.code) || true
+  owner=$(printf '%s' "$answer" | value item.result.ENTITY_TYPE) || true
+  # A deleted deal or contact goes to the portal's recycle bin as a `sus_*` record (checked live 2026-12-03), and its
+  # timeline comment stays bound to that record until the bin is emptied.
+  if [ "$gone" = not_found ]; then echo "ok: $comment went with its deal and contact"
+  elif [[ "$owner" == sus_* ]]; then echo "ok: $comment went to the recycle bin with its deal and contact ($owner)"
+  else fail "$comment is still on the portal after its deal and contact were deleted ('$gone', '$owner')"
   fi
 fi
 
