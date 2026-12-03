@@ -5,7 +5,8 @@
 #
 #   bin/b24-live <account>            # builds this checkout, syncs into the throwaway store and reads; changes nothing
 #   bin/b24-live <account> --write    # also creates one lead and one deal "WireCat test …",
-#                           # changes, moves and deletes each; puts a PDF in the deal's file field, lists and downloads
+#                           # changes, moves and deletes each; adds a comment to the deal and a test contact with
+#                           # activities create comment; puts a PDF in the deal's file field, lists and downloads
 #                           # it; creates a contact and a company, lists their files, deletes them;
 #                           # then syncs again and asks the portal that none is left;
 #                           # when every step passed, appends
@@ -338,12 +339,38 @@ if [ -n "$next" ]; then
   fi
   owner_config unset "crm.bitrix24:$portal.stage-tasks" >/dev/null || fail "config unset stage-tasks: exit $?"
 else echo "one open stage only — no move"; fi
-# A comment in the deal's timeline: the next sync reads it as an activity of kind comment. It goes with the deal.
-printf '\n== b24 live timeline comment\n'
+# `activities create comment` on the deal and a test contact: made in the deal's timeline, bound to the contact's. The
+# next sync reads it under the same id, so deals show holds it once. It goes with the deal and the contact.
+printf '\n== b24 live activities create comment\n'
 if [ -z "$on" ]; then fail "deals create gave no external_id"; else
-  b24 api call crm.timeline.comment.add --yes \
-    --body "{\"fields\":{\"ENTITY_ID\":$on,\"ENTITY_TYPE\":\"deal\",\"COMMENT\":\"$title comment\"}}" >/dev/null ||
-    fail "crm.timeline.comment.add: exit $?"
+  subjects=(--subject "$deal")
+  contact=$(b24 api call crm.item.add --yes --body "{\"entityTypeId\":3,\"fields\":{\"name\":\"$title\"}}" --json \
+    2>/dev/null | value item.result.item.id) || true
+  if [ -n "$contact" ]; then
+    left_items+=("3:$contact")
+    subjects+=(--subject "person:crm:$contact")
+  else fail "crm.item.add of a contact gave no id"; fi
+  wrote=$(b24 activities create comment "${subjects[@]}" --text "$title comment" --json 2>/dev/null) ||
+    fail "activities create comment: exit $?"
+  comment=$(printf '%s' "$wrote" | value item.activity.external_id)
+  printf '%s' "$wrote" | node -e '
+    let s = ""
+    process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      let item
+      try { item = JSON.parse(s).item } catch {}
+      const on = (item?.activity?.on ?? []).map((one) => one.kind).join(",")
+      console.log(`wrote ${item?.activity?.external_id ?? "nothing"} on ${on || "nothing"}, stored ${item?.stored}`)
+      const ok = /^comment:\d+$/.test(item?.activity?.external_id ?? "") && on === process.argv[1] && item.stored === true
+      if (!ok) process.exit(1)
+    })' "$([ -n "$contact" ] && echo deal,person || echo deal)" || fail "activities create comment answered wrong"
+  if [ -n "$contact" ]; then
+    bound=$(b24 api call crm.timeline.comment.list --json \
+      --body "{\"filter\":{\"ENTITY_ID\":$contact,\"ENTITY_TYPE\":\"contact\"},\"select\":[\"ID\"]}" 2>/dev/null |
+      value item.result.length) || true
+    if [ "$bound" = 1 ]; then echo "ok: the contact's timeline has the comment"; else
+      fail "the contact's timeline has '$bound' comments, not the one bound to it"
+    fi
+  fi
   b24 sync >/dev/null 2>&1 || fail "sync after the comment: exit $?"
   b24 deals show "$deal" --json 2>/dev/null | node -e '
     let s = ""
@@ -354,6 +381,12 @@ if [ -z "$on" ]; then fail "deals create gave no external_id"; else
       if (found.length !== 1) process.exit(1)
       console.log("ok: the sync read the comment into deals show")
     })' "$title comment" || fail "deals show has not the timeline comment"
+  if [ -n "$contact" ]; then
+    if b24 api call crm.item.delete --yes --body "{\"entityTypeId\":3,\"id\":$contact}" >/dev/null 2>&1; then
+      forget left_items "3:$contact"
+      echo "deleted contact $contact"
+    else fail "crm.item.delete of the contact: exit $?"; fi
+  fi
 fi
 # A small PDF in the deal's first file field, then `files list` and `files download` of it. Not a comment's or an
 # activity's file: those land on the webhook user's Drive, which deleting the deal does not empty.
@@ -457,6 +490,13 @@ if b24 deals delete "$deal" --yes --json=ref,removed; then
   forget left_deals "$deal"
   echo "deleted $deal"
 else fail "exit $?"; fi
+if [[ "${comment:-}" =~ ^comment:([0-9]+)$ ]]; then
+  gone=$(b24 api call crm.timeline.comment.get --body "{\"id\":${BASH_REMATCH[1]}}" --json 2>&1 | grep '^{"' |
+    tail -n 1 | value error.code) || true
+  if [ "$gone" = not_found ]; then echo "ok: $comment went with its deal and contact"; else
+    fail "$comment is still on the portal after its deal and contact were deleted ('$gone')"
+  fi
+fi
 
 # A contact and a company: `files list` reads each, its activities by the record's binding included, without failing.
 # `api call` may not add an activity (crm.activity.* is denied by default), so none is attached here.

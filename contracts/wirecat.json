@@ -632,6 +632,19 @@
     },
     {
       "path": [
+        "activities",
+        "create"
+      ],
+      "summary": "add a comment to records of the CRM, then store the CRM's copy of it when…",
+      "effects": {
+        "remote": "write",
+        "local": "write"
+      },
+      "permission": "activities.create",
+      "entity": "crm_activity_write"
+    },
+    {
+      "path": [
         "changes",
         "list"
       ],

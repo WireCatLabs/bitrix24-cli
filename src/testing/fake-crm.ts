@@ -379,7 +379,17 @@ export const fakeCrm = (more: Parameters<typeof fakePortal>[0] = {}) => {
   }
   const documents: Raw[] = []
   const activities: { ID: number; type: number; owner: number; files: number[] }[] = []
-  const comments: { ID: number; type: string; owner: number; files: number[] }[] = []
+  const comments: {
+    ID: number
+    type: string
+    owner: number
+    files: number[]
+    COMMENT?: string
+    AUTHOR_ID?: string
+    CREATED?: string
+    bound?: { type: string; owner: number }[]
+  }[] = []
+  let nextComment = 900
   const drive = new Map<number, { NAME: string; SIZE: number; file: FakeFile }>()
   methods["download.json"] = ({ url }) => {
     const file = blobs.get(new URL(url).searchParams.get("token") ?? "")
@@ -428,11 +438,14 @@ export const fakeCrm = (more: Parameters<typeof fakePortal>[0] = {}) => {
   // apidocs crm.timeline.comment.list: `FILES` keyed by the Drive file's id, whatever `select` says.
   methods["crm.timeline.comment.list"] = ({ body }) => {
     const filter = (body.filter ?? {}) as Raw
+    const on = (one: { type: string; owner: number }) =>
+      one.type === filter.ENTITY_TYPE && one.owner === Number(filter.ENTITY_ID)
     const all = comments
-      .filter((one) => one.type === filter.ENTITY_TYPE && one.owner === Number(filter.ENTITY_ID))
+      .filter((one) => on(one) || (one.bound ?? []).some(on))
       .map((one) => ({
         ID: String(one.ID),
-        CREATED: "2026-01-02T10:00:00+03:00",
+        CREATED: one.CREATED ?? "2026-01-02T10:00:00+03:00",
+        ...(one.COMMENT === undefined ? {} : { COMMENT: one.COMMENT, AUTHOR_ID: one.AUTHOR_ID }),
         ...(one.files.length
           ? {
               FILES: Object.fromEntries(
@@ -450,6 +463,46 @@ export const fakeCrm = (more: Parameters<typeof fakePortal>[0] = {}) => {
           : {}),
       }))
     return paged(all, Number(body.start ?? 0))
+  }
+  // apidocs crm.timeline.comment.add: the record's type in lower case, the new comment's id as the bare result.
+  methods["crm.timeline.comment.add"] = (call) =>
+    writing(() => {
+      const fields = (call.body.fields ?? {}) as Raw
+      const type = String(fields.ENTITY_TYPE) as Type
+      if (!TYPES.includes(type) || !rows[type].has(Number(fields.ENTITY_ID)))
+        return { status: 400, body: { error: "NOT_FOUND", error_description: "Not found" } }
+      const ID = ++nextComment
+      comments.push({
+        ID,
+        type,
+        owner: Number(fields.ENTITY_ID),
+        files: [],
+        COMMENT: String(fields.COMMENT),
+        AUTHOR_ID: "7",
+        CREATED: tick(),
+      })
+      return ok(ID)
+    })
+  // apidocs crm.timeline.bindings.bind: `true` once bound, also when it was already; it checks no record exists.
+  methods["crm.timeline.bindings.bind"] = (call) =>
+    writing(() => {
+      const fields = (call.body.fields ?? {}) as Raw
+      const found = comments.find((one) => one.ID === Number(fields.OWNER_ID))
+      if (found)
+        found.bound = [...(found.bound ?? []), { type: String(fields.ENTITY_TYPE), owner: Number(fields.ENTITY_ID) }]
+      return ok(true)
+    })
+  methods["crm.timeline.comment.get"] = ({ body }) => {
+    const found = comments.find((one) => one.ID === Number(body.id))
+    if (!found) return { status: 400, body: { error: "NOT_FOUND", error_description: "Not found" } }
+    return ok({
+      ID: String(found.ID),
+      ENTITY_ID: String(found.owner),
+      ENTITY_TYPE: found.type,
+      CREATED: found.CREATED ?? "2026-01-02T10:00:00+03:00",
+      COMMENT: found.COMMENT ?? "",
+      AUTHOR_ID: found.AUTHOR_ID ?? "7",
+    })
   }
   methods["disk.file.get"] = ({ body }) => {
     const found = drive.get(Number(body.id))
@@ -589,6 +642,8 @@ export const fakeCrm = (more: Parameters<typeof fakePortal>[0] = {}) => {
       drive.set(drive_.id, { NAME: drive_.name, SIZE: drive_.bytes.length, file: drive_ })
       comments.push({ ID: comment, type, owner, files: [drive_.id] })
     },
+    /** The timeline comments on the portal, with the records each is bound to beyond its own. */
+    comments: () => comments,
     loseNextAnswer: () => {
       lose = true
     },

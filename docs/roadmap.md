@@ -26,7 +26,8 @@ funnel board: each stage's deals or leads, with their number and their total in 
 `leads list`, `people list` and `organizations list` print a page as a CSV table for a spreadsheet with
 `--format csv`. `schedule` runs `sync` on a timer. `changes list` shows what changed in the copy, and `--format
 report` makes it a morning digest. With `activities` on, the sync also reads the calls, e-mails, to-dos, tasks and
-comments on deals and leads. `meetings sync` copies the portal's calls, `meetings transcribe` turns their recordings
+comments on deals and leads; `activities create comment` adds a comment to a deal, a lead, a contact or a
+company. `meetings sync` copies the portal's calls, `meetings transcribe` turns their recordings
 into text on this computer, and `calls export` writes other phone systems' calls into Bitrix24. `files list` and
 `files download` read a record's files: its file fields, documents made from templates, and the files of its
 activities and comments; `search all` finds the text of a downloaded one. `b24 api` reaches any

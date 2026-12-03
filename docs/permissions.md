@@ -79,7 +79,8 @@ b24 work deals update deal:12 --stage "Contract signed" --owner 34 --dry-run
 - An owner other than the webhook's own user (`--owner`) checks `crm.assign-others`.
 - `api call` checks `api.<method>` and the key of the command that does the same: `api call crm.deal.update` checks
   `deals.update`, and with a `stageId` also `deals.move`. So `api.crm.deal.update: deny` also stops `deals update`,
-  `move` and `close`.
+  `move` and `close`. `api call crm.timeline.comment.add`, `crm.timeline.comment.update` and
+  `crm.timeline.bindings.bind` check `activities.create`, the key of `activities create comment`.
 - `search all` leaves out a kind whose list key is denied, and names it in `missing`.
 
 ## Stage changes start the portal's robots

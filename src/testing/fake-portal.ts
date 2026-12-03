@@ -28,6 +28,7 @@ const USER_FIELDS = new Set(
     " ",
   ),
 )
+const COMMENT_FIELDS = new Set(["ENTITY_ID", "ENTITY_TYPE", "ENTITY_TYPE_ID", "COMMENT", "FILES"])
 /** REST 2 filter keys carry their comparison in front (apidocs user-get.html). */
 const PREFIX = /^(>=|<=|!=%|!%=|!@|!%|=%|%=|!=|>|<|@|%|=|!)/
 
@@ -48,6 +49,16 @@ const DOCUMENTED: Record<string, (body: Record<string, unknown>) => string[]> = 
   "crm.product.list": ({ select, filter, order }) =>
     [...namesOf(select), ...namesOf(filter), ...namesOf(order)].filter((name) => !PRODUCT_FIELDS.has(name)),
   "crm.product.get": (body) => Object.keys(body).filter((name) => name !== "id"),
+  // apidocs crm.timeline.comment.add, crm.timeline.bindings.bind and crm.timeline.comment.get.
+  "crm.timeline.comment.add": ({ fields, ...rest }) => [
+    ...Object.keys(rest),
+    ...namesOf(fields).filter((name) => !COMMENT_FIELDS.has(name)),
+  ],
+  "crm.timeline.bindings.bind": ({ fields, ...rest }) => [
+    ...Object.keys(rest),
+    ...namesOf(fields).filter((name) => !["OWNER_ID", "ENTITY_ID", "ENTITY_TYPE"].includes(name)),
+  ],
+  "crm.timeline.comment.get": (body) => Object.keys(body).filter((name) => name !== "id"),
   "user.get": ({ FILTER, sort }) =>
     [...namesOf(FILTER), ...(sort === undefined ? [] : [String(sort)])].filter((name) => !USER_FIELDS.has(name)),
 }
