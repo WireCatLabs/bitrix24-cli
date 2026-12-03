@@ -2,7 +2,7 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
-## 0.33.2 — 03.12.2026
+## 0.34.0 — 03.12.2026
 
 ### Added
 
