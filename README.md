@@ -170,7 +170,7 @@ More: [client files](https://github.com/WireCatLabs/bitrix24-cli/blob/main/docs/
 ```sh
 b24 work meetings sync                 # the portal's calls, also part of every sync
 b24 models download gigaam-v3          # once: the speech model, a few hundred megabytes
-b24 work meetings transcribe           # recordings into text, on this computer
+b24 work meetings transcribe           # recordings into text, on this computer by default
 b24 work meetings transcript 12
 ```
 

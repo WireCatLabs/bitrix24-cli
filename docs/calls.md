@@ -8,7 +8,8 @@ An agent then tells you when a client last called, how the call ended and what w
 phone system can also land on the client's contact in Bitrix24, so the CRM shows them too.
 
 `meetings sync` copies the calls into the WireCat local store, and every `sync` does it too. `meetings transcribe`
-turns the recordings into text with a speech model that runs on this computer. `calls export` writes other phone
+turns the recordings into text with a speech model that runs on this computer, or with the transcription service you
+chose for every WireCat tool (`wcat models speech show`). `calls export` writes other phone
 systems' calls into Bitrix24. You need the webhook's `telephony` scope.
 
 **On this page:**
@@ -99,7 +100,9 @@ public internet, never to this computer or your local network, and sends nothing
 
 ## Turn calls into text
 
-The text is made on this computer with a local speech model: no recording leaves it.
+The text is made on this computer with a local speech model: no recording leaves it, unless you chose a
+transcription service for every WireCat tool with `wcat models speech set openai`. Then the speech goes to that
+service, and the run says so on stderr before the first call is sent; `wcat models speech set local` brings it back.
 
 ```sh
 b24 models download gigaam-v3        # once, a few hundred megabytes

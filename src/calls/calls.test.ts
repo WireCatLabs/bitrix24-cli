@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, rmSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
 import { openB24Store } from "../store.js"
 import { seededCrm } from "../testing/fake-crm.js"
@@ -266,8 +266,76 @@ describe("meetings transcribe", () => {
     expect(JSON.parse(ran.out).item).toMatchObject({
       transcribed: 0,
       audio_ms: 0,
-      failed: [{ meeting: 1, ref: expect.stringMatching(/^meeting:/), reason: "recording.missing" }],
+      failed: [
+        {
+          meeting: 1,
+          ref: expect.stringMatching(/^meeting:/),
+          reason: "recording.missing",
+          engine: "the local model gigaam-v3",
+          fix: null,
+        },
+      ],
     })
+  })
+
+  it("follows WireCat's shared speech setting: a service it chose hears the call, and a refused key names wcat", async () => {
+    const shared = join(dirname(process.env.MESSAGING_STORE as string), "config.json")
+    writeFileSync(shared, JSON.stringify({ speech: { engine: "openai" } }))
+    const portal = portalWith([row(1, { CALL_RECORD_URL: LINK }), row(2, { CALL_RECORD_URL: LINK })], {
+      "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
+    })
+    await b24(["work", "meetings", "sync", "--json"], { portal })
+    const cloud = (recognize: () => Promise<{ start: number; end: number; text: string }[]>) => ({
+      ...speech,
+      existsSync: () => true,
+      cloudSpeech: () => ({
+        baseUrl: "https://api.openai.com/v1",
+        leavesComputer: true,
+        keyCommand: "wcat models ai keys set https://api.openai.com",
+        recognition: { engine: "openai", model: "gpt-transcribe" },
+        recognize,
+      }),
+    })
+    const { CliError } = await import("@wirecat/cli-base")
+    const refused = await transcribe(
+      portal,
+      [],
+      cloud(async () => {
+        throw new CliError("authentication_error", "refused", { reason: "auth.failed" })
+      }),
+    )
+    expect(JSON.parse(refused.out).item).toMatchObject({
+      stopped: true,
+      failed: [{ engine: "api.openai.com (gpt-transcribe)", fix: "wcat models ai keys set https://api.openai.com" }],
+    })
+
+    const heard = await transcribe(
+      portal,
+      [],
+      cloud(async () => [{ start: 0, end: 1, text: "Алло, это сервис" }]),
+    )
+    expect(JSON.parse(heard.out).item).toMatchObject({ transcribed: 2, failed: [] })
+    rmSync(shared)
+  })
+
+  it("a speech model gone from this computer stops the run and names the download", async () => {
+    const portal = portalWith([row(1, { CALL_RECORD_URL: LINK }), row(2, { CALL_RECORD_URL: LINK })], {
+      "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
+    })
+    await b24(["work", "meetings", "sync", "--json"], { portal })
+    const { CliError } = await import("@wirecat/cli-base")
+    const gone = {
+      ...speech,
+      recognizeLocalPieces: async () => {
+        throw new CliError("not_found", "model files missing", { reason: "model.not-downloaded" })
+      },
+    }
+    const ran = await transcribe(portal, [], gone)
+    const item = JSON.parse(ran.out).item
+    expect(item).toMatchObject({ transcribed: 0, stopped: true, remaining: 1 })
+    expect(item.failed).toEqual([
+      expect.objectContaining({ reason: "model.not-downloaded", fix: "b24 models download gigaam-v3" }),
+    ])
   })
 
   it("downloads a recording the telephony provider keeps on its own public host", async () => {
