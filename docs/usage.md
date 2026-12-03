@@ -199,6 +199,15 @@ It is off until you turn it on, and only you can: an agent is refused. The clien
 on a call or a letter is never copied. Tasks need the webhook's or application's `task` scope. Without it the sync
 reads the activities and says the tasks were not read.
 
+`activities create comment` adds a comment to a deal's or a lead's timeline. Give `--subject` again to put the same
+comment on the contact or the company too: Bitrix24 binds one comment to each record. A comment has no title. It is
+written whether `activities` is on or not, and stored only when it is on. A sync reads comments from deals and leads
+only: the copy then keeps the comment on its deal or lead, and one on a contact or a company alone is not read back.
+
+```sh
+b24 work activities create comment --subject deal:12 --subject person:crm:34 --text "Agreed on the price"
+```
+
 The portal gives comments one deal or lead per request, so a sync asks each open deal and lead in the copy, and each
 closed one that changed since the last sync. A comment does not change its deal: one left on a deal already won or
 lost, with nothing else changed, is read once the deal changes. An edited comment keeps its first text.

@@ -233,6 +233,11 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
 - A stage change can start the portal's own automation (robots, business processes), which may write to clients.
   That is the portal owner's set-up, not `b24`'s; `move` stays `allow` by WC-PERM-22, and the owner can set
   `deals.move` and `leads.move` to `ask` or `deny`.
+- `activities create comment` (2026-12-03, call notes) is a timeline comment (`crm.timeline.comment.add`). Given
+  several records, it is made on the deal or lead first, since a sync reads comments only from deals and leads, and
+  bound to the others (`crm.timeline.bindings.bind`); a contact or a company is read first, because a bind checks no
+  record exists. It is read back under the sync's id, `comment:<id>`. A comment has no title: `--title` is refused.
+  The copy keeps only the deal or lead link after the next sync; the contact link lives in Bitrix24.
 - `deals delete` and `leads delete` ask first (cli-core's `CRM_WRITE_DEFAULTS`); `people` and `organizations` have no
   delete.
 

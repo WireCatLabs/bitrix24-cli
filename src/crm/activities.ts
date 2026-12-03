@@ -180,7 +180,8 @@ const taskGroupsOf = (owners: ActivityOwners) => {
 /** A comment's text keeps its words: `[B]`, `[URL=…]` and the other BB codes are dropped, a link's address too. */
 const words = (value: unknown) => text(String(value ?? "").replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi, ""))
 
-const commentOf = (raw: Raw, on: CrmActivity["on"][number]): CrmActivity | null => {
+/** A timeline comment as the sync and `activities create comment` both keep it, under one id. */
+export const commentOf = (raw: Raw, on: CrmActivity["on"]): CrmActivity | null => {
   const externalId = id(raw.ID)
   const createdAt = epoch(raw.CREATED)
   if (!externalId || createdAt === null) return null
@@ -193,7 +194,7 @@ const commentOf = (raw: Raw, on: CrmActivity["on"][number]): CrmActivity | null 
     assignee: id(raw.AUTHOR_ID),
     createdAt,
     updatedAt: createdAt,
-    on: [on],
+    on,
   }
 }
 
@@ -233,7 +234,7 @@ const readComments = async (
   })
   const rows = rawsOf(answer.result)
   const items = rows
-    .map((raw) => commentOf(raw, on))
+    .map((raw) => commentOf(raw, [on]))
     .filter((one): one is CrmActivity => one !== null && one.createdAt >= from)
   if (rows.length === COMMENTS_PAGE && answer.next !== undefined)
     return { items, hasMore: true, nextCursor: `comment:${index}:${start + COMMENTS_PAGE}` }

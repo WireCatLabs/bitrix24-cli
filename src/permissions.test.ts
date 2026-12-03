@@ -340,17 +340,19 @@ describe("api call works from an allow list", () => {
     expect(fake.calls).toHaveLength(0)
   })
 
-  it.each(["calendar.event.add", "crm.timeline.comment.add", "user.update", "crm.item.add"])(
-    "%s asks, and runs on --yes",
-    async (method) => {
-      const fake = fakePortal({ [method]: ok(true) })
-      const body = { entityTypeId: 31, fields: {} }
-      expect((await b24(call(method, body), { portal: fake })).code).toBe(7)
-      expect(fake.calls).toHaveLength(0)
-      expect((await b24(call(method, body, "--yes"), { portal: fake })).code).toBe(0)
-      expect(fake.calls).toHaveLength(1)
-    },
-  )
+  const item = { entityTypeId: 31, fields: {} }
+  it.each([
+    ["calendar.event.add", item],
+    ["crm.timeline.comment.add", { fields: { ENTITY_ID: 5, ENTITY_TYPE: "deal", COMMENT: "x" } }],
+    ["user.update", item],
+    ["crm.item.add", item],
+  ])("%s asks, and runs on --yes", async (method, body) => {
+    const fake = fakePortal({ [method]: ok(true) })
+    expect((await b24(call(method, body), { portal: fake })).code).toBe(7)
+    expect(fake.calls).toHaveLength(0)
+    expect((await b24(call(method, body, "--yes"), { portal: fake })).code).toBe(0)
+    expect(fake.calls).toHaveLength(1)
+  })
 
   it("a read outside b24's families asks; its own reads do not", async () => {
     const fake = fakePortal({ "disk.folder.getchildren": ok([]), "crm.item.list": ok({ items: [] }), profile: ok({}) })

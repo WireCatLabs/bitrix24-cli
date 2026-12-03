@@ -209,6 +209,7 @@ const readKeysOf = (method: string, body: Body): string[] => {
  */
 export const commandKeysOf = (method: string, body: Body = {}): string[] => {
   if (methodOf(method).effect === "read") return readKeysOf(method, body)
+  if (/^crm\.timeline\.(comment\.(add|update)|bindings\.bind)$/.test(method)) return ["activities.create"]
   const write = crmWriteOf(method, body)
   if (!write) return []
   const noun = NOUNS[write.type]

@@ -1,5 +1,7 @@
 import { CliError, isCliError } from "@wirecat/cli-base"
 import {
+  type CrmActivity,
+  type CrmActivityDraft,
   type CrmFields,
   type CrmItem,
   type CrmKind,
@@ -15,6 +17,7 @@ import {
 } from "@wirecat/cli-core"
 import type { BitrixTransport } from "../bitrix/transport.js"
 import { foldCode } from "../body.js"
+import { commentOf } from "./activities.js"
 import { BITRIX_WRITES } from "./capabilities.js"
 import { LEAD_PIPELINE } from "./lead.js"
 import { REST3_FIELDS } from "./rest3-fields.js"
@@ -38,6 +41,28 @@ const refused = (message: string, param?: string) =>
   new CliError("validation_error", message, { reason: "deal.field", sent: false, ...(param ? { param } : {}) })
 
 type AnyFields = CrmFields | CrmPersonFields | CrmOrganizationFields
+
+const activityRefused = (message: string, param: string) =>
+  new CliError("validation_error", message, { reason: "crm.activity-field", sent: false, param })
+
+/**
+ * Where a comment goes (apidocs crm.timeline.comment.add, crm.timeline.bindings.bind): made on the first record, a
+ * deal or a lead before a contact or a company, since a sync reads comments only from deals and leads; then bound to
+ * the rest.
+ */
+const commentTargets = (draft: CrmActivityDraft) => {
+  if (draft.subject !== undefined)
+    throw activityRefused("a Bitrix24 timeline comment has no title; leave out --title", "--title")
+  const items = (kind: CrmKind) => (kind === "deal" || kind === "lead" ? 0 : 1)
+  const on = [...draft.on].sort((a, b) => items(a.kind) - items(b.kind))
+  return {
+    on,
+    fields: on.map((one) => ({
+      ENTITY_ID: numericId(one.externalId, "--subject"),
+      ENTITY_TYPE: TYPES[one.kind],
+    })),
+  }
+}
 
 /**
  * Core's write port over REST 3.0. Each write is sent once with its operation id as the `Idempotency-Key` (the
@@ -164,6 +189,60 @@ export const bitrixCrmWriter = (portal: () => BitrixTransport, source: BitrixCrm
     return readBack(kind, externalId, options)
   }
 
+  /** Made on one record: a failed binding or read-back must never read as a failed write, or the owner repeats it. */
+  const madeComment = (created: string, step: string, failure: unknown, options: CrmWriteOptions) =>
+    new CliError(
+      "invalid_response",
+      `Bitrix24 wrote comment ${created}, but ${step} failed${isCliError(failure) ? ` (${failure.code})` : ""}`,
+      { operation_id: options.operationId, external_id: `comment:${created}`, sent: true },
+    )
+
+  /**
+   * A bind checks no record exists, and one the employee may not make answers `false` with HTTP 200 (apidocs
+   * crm.timeline.bindings.bind): a contact or a company is read first, so a wrong id leaves no comment half made.
+   */
+  const createComment = async (draft: CrmActivityDraft, options: CrmWriteOptions): Promise<CrmActivity> => {
+    const { on, fields } = commentTargets(draft)
+    for (const one of on)
+      if ((one.kind === "person" || one.kind === "organization") && !(await source.get?.(one.kind, one.externalId)))
+        throw new CliError("not_found", `Bitrix24 has no ${one.kind} ${one.externalId}`, {
+          param: "--subject",
+          sent: false,
+        })
+    const [first, ...more] = fields
+    const answer = await portal().call(
+      "crm.timeline.comment.add",
+      { fields: { ...first, COMMENT: draft.body ?? "" } },
+      keyed(options),
+    )
+    const created = id(answer.result)
+    if (created === null)
+      throw new CliError("invalid_response", "Bitrix24 answered the new comment without its id; run sync first", {
+        operation_id: options.operationId,
+        sent: true,
+      })
+    for (const one of more) {
+      const step = `binding it to ${one.ENTITY_TYPE} ${one.ENTITY_ID}`
+      let bound: unknown
+      try {
+        bound = (await portal().call("crm.timeline.bindings.bind", { fields: { OWNER_ID: Number(created), ...one } }))
+          .result
+      } catch (error) {
+        throw madeComment(created, step, error, options)
+      }
+      if (bound !== true) throw madeComment(created, step, undefined, options)
+    }
+    let failure: unknown
+    try {
+      const raw = (await portal().call("crm.timeline.comment.get", { id: Number(created) })).result
+      const found = crmValues.isRaw(raw) ? commentOf(raw, on) : null
+      if (found) return found
+    } catch (error) {
+      failure = error
+    }
+    throw madeComment(created, "reading it back", failure, options)
+  }
+
   return {
     provider: "bitrix24",
     capabilities: BITRIX_WRITES,
@@ -201,6 +280,7 @@ export const bitrixCrmWriter = (portal: () => BitrixTransport, source: BitrixCrm
         })
       return update(kind, externalId, { stageId: stage.externalId }, options)
     },
+    createActivity: createComment,
     async remove(kind, externalId, options) {
       await portal().call(`crm.${TYPES[kind]}.delete`, { id: numericId(externalId, `the ${kind} id`) }, keyed(options))
     },

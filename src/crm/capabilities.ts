@@ -8,5 +8,6 @@ import { CRM_VERBS, type CrmWriteCapabilities } from "@wirecat/cli-core"
 export const BITRIX_WRITES: CrmWriteCapabilities = {
   kinds: ["deal", "lead", "person", "organization"],
   verbs: CRM_VERBS,
+  activities: ["comment"],
   idempotent: false,
 }
