@@ -2,6 +2,27 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.35.0 — 03.12.2026
+
+### Added
+
+- **Transcription follows WireCat's shared speech setting.** It stays on this computer unless the owner chooses a
+  service for every WireCat tool with `wcat models speech set openai …`; then the calls' audio goes there, and the run
+  says so on stderr before the first call is sent. A failure names the shared setting and its fix,
+  `wcat models speech set local`.
+
+### Fixed
+
+- **b24 reads and writes the store the other WireCat tools now use.** cli-core 3.12.0 moves the store to version 89
+  (notifications), and a CLI on an older cli-core cannot read a store a newer one has migrated. A sync started from
+  WireCat Desktop prints progress lines that Desktop shows. `search all` also matches the values of a deal's or a
+  lead's fields. The first `sync` after the upgrade joins CRM contacts that share one full name; `people unmerge`
+  takes a join back. Built on @wirecat/cli-core 3.12.0 and @wirecat/cli-base 3.2.5 (were 3.9.0 and 3.2.4).
+- **A call that fails to transcribe says what to do.** `meetings transcribe` runs on cli-core's shared transcription
+  engine, as Beeline, Asterisk and Zoom do: each failed call carries `engine` (who heard the audio) and `fix` (the
+  exact command that fixes the cause or runs the call again, or `null`), in the same wording. A speech model gone from
+  this computer stops the run there with `stopped: true`, instead of failing every call after it.
+
 ## 0.34.0 — 03.12.2026
 
 ### Added
