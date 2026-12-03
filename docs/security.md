@@ -29,6 +29,13 @@ What WireCat tools share, such as the keyring, permissions, MCP and what never r
 portal of the profile's webhook or local application, and to `oauth.bitrix.info` for an application's tokens, over
 HTTPS, and never follows a redirect.
 
+`b24 meetings transcribe` downloads a call's recording from the link the portal gives, which leads to your telephony
+provider's server, and transcribes it on this computer. Only when the owner chooses a service for every WireCat tool
+with `wcat models speech set openai …` does the audio leave: to the address that setting names, else the shared AI
+model's address, else `api.openai.com`. The run says where on stderr before the first piece is sent, and
+`wcat models local-only set on` refuses it. The service's key is the one `wcat models ai keys set <address>` keeps in
+the system keyring; `b24` stores none.
+
 The webhook's address carries its secret in its path, so the whole address is the password. `b24` keeps it in the
 system keyring (service `bitrix24-cli`, account `token:<profile>`), or in a private file with
 `--credential-storage file`, and never writes it to the output, an error, a log or a run record: a run keeps the

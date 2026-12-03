@@ -147,7 +147,8 @@ in `issues`.
 
 ### Calls
 
-`meetings sync` copies the portal's calls, and `meetings transcribe` turns them into text on this computer. They have
+`meetings sync` copies the portal's calls, and `meetings transcribe` turns them into text, on this computer unless you
+chose a service for every WireCat tool with `wcat models speech set`. They have
 their own page: [Calls](calls.md).
 
 ### Keep it up to date

@@ -25,8 +25,9 @@ export const DESKTOP: ManifestIdentity = {
   ...IDENTITY,
   docs: "https://wirecat.dev/en/docs/b24",
   // A local application's sign-in exchanges and refreshes its tokens there (apidocs settings/oauth).
-  hosts: ["oauth.bitrix.info"],
-  userHosts: "your Bitrix24 portal, and your telephony provider's server where a call recording link leads",
+  // api.openai.com only when wcat's shared speech setting chose openai, through cli-core's speech code.
+  hosts: ["oauth.bitrix.info", "api.openai.com"],
+  userHosts: "your Bitrix24 portal, your telephony provider's recording links, and the transcription service you chose",
   tagline: "Bitrix24 CRM: deals, leads, contacts and companies",
   syncs: "deals, leads, contacts and companies",
   mcpPort: 8764,
