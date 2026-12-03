@@ -94,7 +94,7 @@ export const transcribeCommand = (deps: TranscribeDeps): Command => {
       REPORT,
     ),
   )
-    .summary("turn call recordings into text, on this computer unless wcat models speech chose a service")
+    .summary("turn call recordings into text, with the transcription wcat models speech chose")
     .description(
       "read each call's recording and recognize it with a local speech model; when WireCat's shared speech setting " +
         "chose a service (wcat models speech set openai), the speech goes there instead, and the run says so first",

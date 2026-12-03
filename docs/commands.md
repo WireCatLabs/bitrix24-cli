@@ -1408,7 +1408,7 @@ b24 meetings repair [options]
 
 ### `b24 meetings transcribe`
 
-read each call's recording and recognize it with a local speech model; nothing leaves this computer
+read each call's recording and recognize it with a local speech model; when WireCat's shared speech setting chose a service (wcat models speech set openai), the speech goes there instead, and the run says so first
 
 **Changes something on this computer only.**
 

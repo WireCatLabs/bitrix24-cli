@@ -868,7 +868,7 @@
         "meetings",
         "transcribe"
       ],
-      "summary": "turn call recordings into text, on this computer",
+      "summary": "turn call recordings into text, with the transcription wcat models speech chose",
       "effects": {
         "remote": "read",
         "local": "write"
@@ -1576,6 +1576,7 @@
   "network": {
     "hosts": [
       "oauth.bitrix.info",
+      "api.openai.com",
       "registry.npmjs.org",
       "huggingface.co",
       "*.huggingface.co",
@@ -1583,7 +1584,7 @@
       "github.com",
       "*.githubusercontent.com"
     ],
-    "user_hosts": "your Bitrix24 portal, and your telephony provider's server where a call recording link leads"
+    "user_hosts": "your Bitrix24 portal, your telephony provider's recording links, and the transcription service you chose"
   },
   "desktop": {
     "tagline": "Bitrix24 CRM: deals, leads, contacts and companies",
