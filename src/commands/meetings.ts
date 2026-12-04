@@ -69,6 +69,8 @@ const withCallsRead = (value: unknown, read: CallsRead | undefined) => {
     `only the calls of ${who} (${from}) were read, and none was found. ` +
     `To copy colleagues' calls, the owner runs in a terminal: b24 ${read.profile} config set ${read.setting} ` +
     `<their user ids>,${read.self} (b24 ${read.profile} users list shows the ids). ` +
+    `To find a colleague's call and its CALL_ID: b24 ${read.profile} meetings list --backend server ` +
+    `'manager:<their user id> started_at>=<date>'. ` +
     `One call by its id, whoever took it: b24 ${read.profile} meetings sync --meeting <CALL_ID>`
   return { ...answer, warnings: [...value.warnings, { externalId: read.setting, message }] }
 }

@@ -80,22 +80,50 @@ export const LONGEST_CALL_MS = 60 * 60 * 1000
 const durationMsOf = (channels: readonly Pcm[]) =>
   Math.floor(channels.reduce((longest, { samples, rate }) => Math.max(longest, (samples.length / rate) * 1000), 0))
 
+export interface CallSides {
+  /** Null for a callback or an informational call (`CALL_TYPE` 4 and 5): no person answered, so no side is named. */
+  direction: "in" | "out" | null
+  manager: string | null
+}
+
 /**
- * The channels as one dialogue, in order of who started speaking. Bitrix24 does not say which side its stereo
- * recordings put on which channel, so two channels are named by number and one has no speaker.
+ * Each channel's speaker. Bitrix24 does not say which side its stereo recordings put on which channel, and owners
+ * found the client on the first one, so the side is read per call: whoever speaks first answered the phone, the
+ * employee on an incoming call and the client on an outgoing one. A silent channel tells nothing about who answered,
+ * so without a direction or with one channel silent the channels keep their numbers.
  */
-export const dialogue = (channels: readonly TimedText[][], durationMs: number): MeetingRecognitionSegment[] =>
-  channels
+const speakersOf = (channels: readonly TimedText[][], sides: CallSides): (string | null)[] => {
+  if (channels.length < 2) return channels.map(() => null)
+  const numbered = channels.map((_, channel) => `Channel ${channel + 1}`)
+  const firsts = channels.map((pieces) =>
+    pieces.reduce((first, { start, text }) => (text.trim() ? Math.min(first, start) : first), Infinity),
+  )
+  if (channels.length !== 2 || !sides.direction || !firsts.every(Number.isFinite)) return numbered
+  const answered = firsts.indexOf(firsts.reduce((one, other) => Math.min(one, other), Infinity))
+  const manager = sides.manager ? `Manager (${sides.manager})` : "Manager"
+  const [answerer, caller] = sides.direction === "in" ? [manager, "Client"] : ["Client", manager]
+  return channels.map((_, channel) => (channel === answered ? answerer : caller))
+}
+
+/** The channels as one dialogue, in order of who started speaking. */
+export const dialogue = (
+  channels: readonly TimedText[][],
+  durationMs: number,
+  sides: CallSides = { direction: null, manager: null },
+): MeetingRecognitionSegment[] => {
+  const speakers = speakersOf(channels, sides)
+  return channels
     .flatMap((pieces, channel) =>
       pieces.map(({ start, end, text }) => ({
         startMs: Math.floor(start * 1000),
         endMs: Math.min(durationMs, Math.ceil(end * 1000)),
         text,
-        speaker: channels.length > 1 ? `Channel ${channel + 1}` : null,
+        speaker: speakers[channel] ?? null,
       })),
     )
     .filter(({ startMs, endMs, text }) => endMs > startMs && text.trim())
     .sort((a, b) => a.startMs - b.startMs)
+}
 
 const transcriptionSource = (
   bytes: Uint8Array,
@@ -103,6 +131,7 @@ const transcriptionSource = (
   channels: readonly Pcm[],
   recognize: Recognize,
   recognition: Recognition,
+  sides: CallSides,
 ): MeetingTranscriptionSource => {
   const durationMs = durationMsOf(channels)
   const hash = createHash("sha256").update(bytes).digest("hex")
@@ -120,7 +149,7 @@ const transcriptionSource = (
     async *segments() {
       const pieces: TimedText[][] = []
       for (const channel of channels) pieces.push(await recognize(channel))
-      yield* dialogue(pieces, durationMs)
+      yield* dialogue(pieces, durationMs, sides)
     },
   }
 }
@@ -180,7 +209,9 @@ export const transcribeCalls = async (
         continue
       }
       const channels = await ports.decode(found.bytes)
-      const source = transcriptionSource(found.bytes, found.format, channels, ports.recognize, ports.recognition)
+      const person = ["1", "2", "3"].includes(String(call.metadata?.callType))
+      const sides = { direction: person ? (call.direction ?? null) : null, manager: call.manager?.name ?? null }
+      const source = transcriptionSource(found.bytes, found.format, channels, ports.recognize, ports.recognition, sides)
       const now = (options.now ?? Date.now)()
       await transcribeMeeting(source, store, { accountId, externalId: call.externalId, now }, { apply: true })
       if (ports.keep && found.record && found.extension) {
