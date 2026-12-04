@@ -34,6 +34,16 @@ import { IDENTITY } from "../identity.js"
 import { contextOf, signInOf, storedSignIn, transportFor } from "../portal.js"
 import { transcribeCommand } from "./transcribe.js"
 
+/** Whose calls a plain sync asked the portal for, and the setting that decides it. */
+interface CallsRead {
+  scope: string
+  users: number[]
+  chosenIn: string | null
+  setting: string
+  self: number
+  profile: string
+}
+
 interface Opened {
   store: MessageStore
   accountId: number
@@ -41,6 +51,26 @@ interface Opened {
   source: () => MeetingSource
   recordings: () => Recordings
   close: () => Promise<void>
+  read?: CallsRead
+}
+
+/**
+ * A sync that found no call says it read only these users' calls and how to read others': at 0 the owner otherwise
+ * cannot tell an empty history from a narrow one.
+ */
+const withCallsRead = (value: unknown, read: CallsRead | undefined) => {
+  if (!read || !isRecord(value) || !Array.isArray(value.warnings)) return value
+  const { scope, users, chosenIn } = read
+  const answer = { ...value, callsOf: { scope, users, chosenIn } }
+  if (value.meetings !== 0) return answer
+  const who = `${users.length === 1 ? "portal user" : "portal users"} ${users.join(", ") || "none"}`
+  const from = chosenIn ? `chosen in ${chosenIn}` : "the signed-in user"
+  const message =
+    `only the calls of ${who} (${from}) were read, and none was found. ` +
+    `To copy colleagues' calls, the owner runs in a terminal: b24 ${read.profile} config set ${read.setting} ` +
+    `<their user ids>,${read.self} (b24 ${read.profile} users list shows the ids). ` +
+    `One call by its id, whoever took it: b24 ${read.profile} meetings sync --meeting <CALL_ID>`
+  return { ...answer, warnings: [...value.warnings, { externalId: read.setting, message }] }
 }
 
 const leaves = (command: Command): Command[] => (command.commands.length ? command.commands.flatMap(leaves) : [command])
@@ -149,7 +179,8 @@ export const meetingsMount = () => {
     write: (value) => {
       const at = action
       if (!at) throw new CliError("configuration_error", "no command is running")
-      const body = bodyOf(at, value)
+      const synced = pathOf(at).join(" ") === "meetings sync" ? withCallsRead(value, opened?.read) : value
+      const body = bodyOf(at, synced)
       answers.push(() => renderAnswer(at, outputFor(at), body))
     },
   }
@@ -250,9 +281,20 @@ export const meetingsMount = () => {
           chosen: crmSettingKey(account, "unassigned"),
         }))
         const self = (await source.self?.()) ?? portal().userId
-        const chosen =
-          scope.mode === "mine" && scope.also.length ? ((await source.unassigned?.(scope.also))?.kept ?? []) : [self]
-        return [...new Set(chosen.map(Number))].filter(Number.isSafeInteger)
+        const picked = scope.mode === "mine" && scope.also.length > 0
+        const chosen = picked ? ((await source.unassigned?.(scope.also))?.kept ?? []) : [self]
+        const ids = [...new Set(chosen.map(Number))].filter(Number.isSafeInteger)
+        const setting = crmSettingKey(account, "unassigned")
+        if (opened)
+          opened.read = {
+            scope: scope.mode,
+            users: ids,
+            chosenIn: picked ? setting : null,
+            setting,
+            self: Number(self),
+            profile,
+          }
+        return ids
       }
       let kept: Recordings | undefined
       const keptRecordings = () =>
