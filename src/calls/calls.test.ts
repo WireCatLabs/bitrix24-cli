@@ -117,6 +117,27 @@ describe("meetings sync imports the portal's calls", () => {
     expect(listed.items.map((one) => one.call.client_phone)).toEqual(["+79000000001", "+79000000001"])
   })
 
+  it("says whose calls it read, and at none names the owner's command to widen it and --meeting", async () => {
+    const portal = portalWith([row(1, { PORTAL_USER_ID: "9" })])
+    const ran = await b24(["work", "meetings", "sync", "--json"], { portal })
+    expect(ran.code, ran.err).toBe(0)
+    const none = ran.json() as { item: { meetings: number; calls_of: unknown; warnings: { message: string }[] } }
+    expect(none.item.meetings).toBe(0)
+    expect(none.item.calls_of).toEqual({ scope: "mine", users: [7], chosen_in: null })
+    const [warning] = none.item.warnings
+    expect(warning?.message).toContain("portal user 7 (the signed-in user)")
+    expect(warning?.message).toContain(`b24 work config set crm.bitrix24:${HOST}.unassigned <their user ids>,7`)
+    expect(warning?.message).toContain("b24 work meetings sync --meeting <CALL_ID>")
+
+    expect((await b24(["work", "config", "set", `crm.bitrix24:${HOST}.unassigned`, "7,9", "--json"])).code).toBe(0)
+    const wide = (await b24(["work", "meetings", "sync", "--rescan", "--json"], { portal })).json() as {
+      item: { meetings: number; calls_of: unknown; warnings: unknown[] }
+    }
+    expect(wide.item.meetings).toBe(1)
+    expect(wide.item.calls_of).toMatchObject({ scope: "mine", chosen_in: `crm.bitrix24:${HOST}.unassigned` })
+    expect(wide.item.warnings).toEqual([])
+  })
+
   it("refuses a stored scope of all, as the CRM sync does", async () => {
     expect((await b24(["work", "config", "set", `crm.bitrix24:${HOST}.scope`, "all"])).code).toBe(0)
     const portal = portalWith([row(1)])

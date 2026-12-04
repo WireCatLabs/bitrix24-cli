@@ -58,6 +58,8 @@ A timer that runs `sync` keeps the calls up to date too.
 
 The same rule as for deals: a copy is never the whole portal. `meetings sync` copies the calls of the signed-in user,
 or of the users you chose in `crm.bitrix24:<portal>.unassigned` (see [Whose deals and leads](usage.md#whose-deals-and-leads)).
+Its answer says whose calls it read in `calls_of` (the scope, the user ids, and the setting that chose them). A sync
+that found no call adds a warning with the command that copies colleagues' calls too, and the one for a single call.
 
 One call you name by its id is copied whoever took it, with its people and, with `download_recordings` on, its
 recording:
