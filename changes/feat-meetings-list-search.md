@@ -4,7 +4,7 @@
   query language: `b24 work meetings list --backend server 'manager:10365 started_at>=2026-11-20 duration_ms>20000'`.
   It reads any employee's calls, newest first, stores nothing, and each row's `provider_id` is the `CALL_ID` that
   `meetings sync --meeting` copies. It needs no `api` permission. A plain `meetings list` now shows the portal's
-  newest calls too, as `found_in: server`; `--backend archive` reads the store only (cli-core 3.12.13).
+  newest calls too, as `found_in: server`; `--backend archive` reads the store only (cli-core 3.13.0, cli-base 3.2.8).
 - **A sync that finds none of the signed-in user's calls names this search** next to `--meeting`.
 
 ### Fixed

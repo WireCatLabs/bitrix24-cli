@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**243 ✅ · 94 ⛔ · 0 ❌** — 113 commands, 224 options.
+**246 ✅ · 91 ⛔ · 0 ❌** — 113 commands, 224 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -199,11 +199,11 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `calls export` | `--phone` | ✅ |  |
 | `calls export` | `--dry-run` | ✅ |  |
 | `meetings list` |  | ✅ |  |
-| `meetings list` | `--backend` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
-| `meetings list` | `--limit` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
+| `meetings list` | `--backend` | ✅ |  |
+| `meetings list` | `--limit` | ✅ |  |
 | `meetings list` | `--page` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
 | `meetings show` |  | ✅ |  |
-| `meetings show` | `--backend` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
+| `meetings show` | `--backend` | ✅ |  |
 | `meetings transcript` |  | ✅ |  |
 | `meetings transcript` | `--history` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
 | `meetings export` |  | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
