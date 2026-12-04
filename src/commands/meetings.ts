@@ -1,5 +1,6 @@
 import { CliError } from "@wirecat/cli-base"
 import { annotate, metaOf } from "@wirecat/cli-base/commands"
+import type { NextStep } from "@wirecat/cli-base/standards"
 import {
   type AccountKey,
   addMeetingCommands,
@@ -48,7 +49,7 @@ const pathOf = (command: Command): string[] =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 const LIST_KEYS = new Set(["items", "page", "limit", "hasMore", "meta"])
-const ITEM_KEYS = new Set(["item", "missing", "meta"])
+const ITEM_KEYS = new Set(["item", "missing", "meta", "next"])
 
 const EXAMPLES: Record<string, string> = {
   "meetings list": "--limit 50",
@@ -103,6 +104,7 @@ const bodyOf = (command: Command, value: unknown) => {
     return itemOf(snakeKeys(value.item), {
       ...(Array.isArray(value.missing) ? { missing: value.missing } : {}),
       ...(isRecord(value.meta) ? { meta: value.meta } : {}),
+      ...(Array.isArray(value.next) ? { next: value.next as NextStep[] } : {}),
     })
   return itemOf(snakeKeys(value))
 }
