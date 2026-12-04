@@ -384,6 +384,20 @@ describe("meetings transcribe", () => {
     rmSync(shared)
   })
 
+  it("under --offline downloads nothing: a call whose recording is only on the portal fails, named by its ref", async () => {
+    const portal = portalWith([row(1, { CALL_RECORD_URL: LINK })], {
+      "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
+    })
+    await b24(["work", "meetings", "sync", "--json"], { portal })
+    const before = portal.calls.length
+    const ran = await transcribe(portal, ["--offline"])
+    expect(JSON.parse(ran.out).item).toMatchObject({
+      transcribed: 0,
+      failed: [{ meeting: 1, reason: "offline.refused" }],
+    })
+    expect(portal.calls).toHaveLength(before)
+  })
+
   it("under --offline refuses the service the shared speech setting chose, before any call is heard", async () => {
     const shared = join(dirname(process.env.MESSAGING_STORE as string), "config.json")
     writeFileSync(shared, JSON.stringify({ speech: { engine: "openai" } }))

@@ -113,6 +113,8 @@ public internet, never to this computer or your local network, and sends nothing
 The text is made on this computer with a local speech model: no recording leaves it, unless you chose a
 transcription service for every WireCat tool with `wcat models speech set openai`. Then the speech goes to that
 service, and the run says so on stderr before the first call is sent; `wcat models speech set local` brings it back.
+With `--offline` nothing leaves this computer: a chosen service is refused, and only the calls whose recordings
+`download_recordings` kept are transcribed; the others are listed as failed with `offline.refused`.
 
 ```sh
 b24 models download gigaam-v3        # once, a few hundred megabytes

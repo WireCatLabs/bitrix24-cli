@@ -33,7 +33,8 @@ HTTPS, and never follows a redirect.
 provider's server, and transcribes it on this computer. Only when the owner chooses a service for every WireCat tool
 with `wcat models speech set openai …` does the audio leave: to the address that setting names, else the shared AI
 model's address, else `api.openai.com`. The run says where on stderr before the first piece is sent, and
-`wcat models local-only set on` refuses it. The service's key is the one `wcat models ai keys set <address>` keeps in
+`wcat models local-only set on` refuses it. `--offline` refuses the service too, and downloads no recording: it
+transcribes only the calls whose recordings `download_recordings` kept. The service's key is the one `wcat models ai keys set <address>` keeps in
 the system keyring; `b24` stores none.
 
 The webhook's address carries its secret in its path, so the whole address is the password. `b24` keeps it in the
