@@ -53,9 +53,10 @@ contact, company or lead the portal linked the call to, and the call's CRM activ
 
 ### Find a colleague's call
 
-`meetings sync` copies only the calls of the users the CRM sync covers. To find any employee's call on the portal,
+`meetings sync` copies only the calls of the users the CRM sync covers. To find a colleague's call on the portal,
 search it with `meetings list --backend server` and the shared query language. It reads the portal and stores
-nothing; each row's `provider_id` is the call's `CALL_ID`.
+nothing; each row's `provider_id` is the call's `CALL_ID`. The portal shows the webhook's user the calls their
+"Call statistics — View" right allows, so a user who may see only their own calls finds only those.
 
 ```sh
 b24 work users list                                       # the employees and their ids
@@ -64,10 +65,11 @@ b24 work meetings list --backend server 'manager:10365 started_at:[2026-11-20 TO
 b24 work meetings sync --meeting <CALL_ID>                # copy that one call, with its recording
 ```
 
-`manager:` is the employee's user id, `started_at` the start time, `duration_ms` the call's length in milliseconds;
-the portal gets these three and the store's query does the rest. The newest calls come first, at most a few pages
-per search: narrow `started_at` when the answer says it may be incomplete. There is no recording filter yet. The
-search needs no `api` permission.
+`manager:` is the employee's user id, `started_at` the start time, `duration_ms` the call's length in milliseconds,
+`provider_id` the `CALL_ID`; the portal gets these four and the store's query does the rest. The newest calls come
+first, at most a few pages per search: narrow `started_at` when the answer says it may be incomplete. There is no
+recording filter yet. The search needs no `api` permission. Use `meetings sync --meeting` to copy a call you found:
+`meetings sync --query` copies them too, but without the employee's name.
 
 A first sync on a busy line reads many pages before it saves anything. If it stops at its time limit, give it a
 shorter window or more time: `meetings sync --since-time 7d`, or `--timeout 5m`.
@@ -145,10 +147,11 @@ b24 work meetings transcript 12      # one call's text
 
 A recording kept by `download_recordings` is read from this computer. Any other is downloaded for the
 transcription, and kept only when `download_recordings` is on. Bitrix24 does not say which side of a stereo
-recording is the employee, and it is not always the same channel. So each call is read on its own: whoever speaks
-first answered the phone. On an incoming call that is the employee, on an outgoing call the client. The text names
-them "Manager (employee's name)" and "Client". A call with no known direction keeps "Channel 1" and "Channel 2". A
-call of more than an hour is skipped.
+recording is the employee, and it is not always the same channel. So each call is read on its own, as a guess:
+whoever speaks first answered the phone. On an incoming call that is the employee, on an outgoing call the client.
+The text names them "Manager (employee's name)" and "Client". A voice menu, or a word the model heard in silence,
+can make the guess wrong. A callback or informational call, a channel with no speech, or a recording without two
+channels keeps "Channel 1" and "Channel 2". A call of more than an hour is skipped.
 
 ## Permissions
 

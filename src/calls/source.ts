@@ -210,17 +210,14 @@ export const callRecord = async (caller: BitrixCaller, callId: string): Promise<
   return (answer.result as CallRecord[]).find((row) => row.CALL_ID === callId) ?? null
 }
 
-/**
- * What `meetings list` sends the portal: the employee (`PORTAL_USER_ID`), the call's length (`CALL_DURATION`, whole
- * seconds) and its id; the start time is the window. The store's query decides the rest.
- */
+/** Only what `voximplant.statistic.get` filters is sent; cli-core's query over the answer decides the rest. */
 export const CALL_FINDS: MeetingFinds = {
   fields: { manager: ["term"], duration_ms: ["term", "range"], provider_id: ["term"] },
 }
 
 type Filter = Record<string, string | number>
 
-/** A bound in milliseconds as whole seconds, rounded outwards: a wider call loses no call, the store narrows it. */
+/** A bound in milliseconds as whole seconds, rounded outwards: a wider bound loses no call, the store narrows it. */
 const durationFilter = (predicate: MeetingTerm["predicate"]): Filter => {
   const ms = (value: string | undefined) => (value === undefined || value === "*" ? null : Number(value))
   const [lower, upper] =
