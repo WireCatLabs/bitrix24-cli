@@ -128,6 +128,7 @@ export const transcribeCommand = (deps: TranscribeDeps): Command => {
       configured: {},
       model,
       notify: deps.progress,
+      offline: context.settings.offline === true,
       signal,
       speech: given,
     })
