@@ -1,3 +1,4 @@
+import { isCliError } from "@wirecat/cli-base"
 import { type CrmDepartment, type CrmUser, crmValues } from "@wirecat/cli-core"
 import type { BitrixCaller } from "../bitrix/transport.js"
 import { rest2Rows } from "./rows.js"
@@ -30,6 +31,17 @@ export const activeEmployees = async (portal: BitrixCaller): Promise<Set<string>
       .map((raw) => id(raw.ID))
       .filter((one): one is string => one !== null),
   )
+
+/** One employee's full name, or null when the portal does not give it: a name is never worth failing a sync for. */
+export const employeeName = async (portal: BitrixCaller, userId: string): Promise<string | null> => {
+  try {
+    const [raw] = (await userRows(portal, { ID: userId })).items
+    return raw ? toCrmUser(raw).name : null
+  } catch (error) {
+    if (isCliError(error) && error.code === "cancelled") throw error
+    return null
+  }
+}
 
 export const portalDepartments = async (portal: BitrixCaller): Promise<CrmDepartment[]> =>
   (await rest2Rows(portal, "department.get", { sort: "ID", order: "ASC" })).items.flatMap((raw) => {

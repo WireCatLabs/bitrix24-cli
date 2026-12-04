@@ -2,12 +2,15 @@ import { CliError, isCliError } from "@wirecat/cli-base"
 import {
   type AccountKey,
   e164Of,
+  type MeetingFinds,
   type MeetingSave,
   type MeetingSource,
+  type MeetingTerm,
   type SourceMeeting,
   type SourceParticipant,
 } from "@wirecat/cli-core"
 import type { BitrixCaller } from "../bitrix/transport.js"
+import { employeeName } from "../crm/user.js"
 import { portalTime } from "../crm/values.js"
 import type { Recordings } from "./recordings.js"
 
@@ -88,7 +91,8 @@ const meetingOf = (record: CallRecord, regions: readonly string[]): SourceMeetin
   const talkMs = outcome === "answered" ? seconds(record.CALL_DURATION) * 1000 : null
   const started = Date.parse(record.CALL_START_DATE)
   const reason = text(record.CALL_FAILED_REASON)
-  const head = incoming ? `Incoming call from ${client ?? "?"}` : `Outgoing call to ${client ?? "?"}`
+  // No number in the title or description: both go to a model with every prompt, and `call.client_phone` keeps it.
+  const head = incoming ? "Incoming call" : "Outgoing call"
   const end =
     talkMs === null
       ? `${WORDS[outcome]}${reason && outcome === "failed" ? ` (${reason})` : ""}`
@@ -136,6 +140,7 @@ const participantsOf = (
   record: CallRecord,
   regions: readonly string[],
   manager: (userId: string) => string,
+  names: ReadonlyMap<string, string | null> = new Map(),
 ): SourceParticipant[] => {
   const user = text(record.PORTAL_USER_ID)
   const staff: SourceParticipant[] = user
@@ -145,7 +150,7 @@ const participantsOf = (
           // The CRM's own identity of the employee, so the call joins the user `sync` stored without any rule.
           identityExternalId: manager(user),
           email: null,
-          displayName: null,
+          displayName: names.get(user) ?? null,
           externalId: user,
           role: "manager",
         },
@@ -203,6 +208,46 @@ export const callRecord = async (caller: BitrixCaller, callId: string): Promise<
   return (answer.result as CallRecord[]).find((row) => row.CALL_ID === callId) ?? null
 }
 
+/**
+ * What `meetings list` sends the portal: the employee (`PORTAL_USER_ID`), the call's length (`CALL_DURATION`, whole
+ * seconds) and its id; the start time is the window. The store's query decides the rest.
+ */
+export const CALL_FINDS: MeetingFinds = {
+  fields: { manager: ["term"], duration_ms: ["term", "range"], provider_id: ["term"] },
+}
+
+type Filter = Record<string, string | number>
+
+/** A bound in milliseconds as whole seconds, rounded outwards: a wider call loses no call, the store narrows it. */
+const durationFilter = (predicate: MeetingTerm["predicate"]): Filter => {
+  const ms = (value: string | undefined) => (value === undefined || value === "*" ? null : Number(value))
+  const [lower, upper] =
+    predicate.operator === "range"
+      ? [ms(predicate.value), ms(predicate.upper)]
+      : [ms(predicate.value), ms(predicate.value)]
+  return {
+    ...(lower !== null && Number.isFinite(lower) ? { ">=CALL_DURATION": Math.floor(lower / 1000) } : {}),
+    ...(upper !== null && Number.isFinite(upper) ? { "<=CALL_DURATION": Math.ceil(upper / 1000) } : {}),
+  }
+}
+
+/** The terms as `FILTER` keys; a field named twice, or a value the portal cannot hold, is left to the store. */
+const filterOf = (terms: readonly MeetingTerm[]): Filter => {
+  const once = terms.filter(
+    ({ predicate, negated }) => !negated && terms.filter((one) => one.predicate.field === predicate.field).length === 1,
+  )
+  return Object.assign(
+    {},
+    ...once.map(({ predicate }): Filter => {
+      if (predicate.field === "manager")
+        return /^[1-9]\d{0,15}$/.test(predicate.value) ? { PORTAL_USER_ID: Number(predicate.value) } : {}
+      if (predicate.field === "provider_id") return { CALL_ID: predicate.value }
+      if (predicate.field === "duration_ms") return durationFilter(predicate)
+      return {}
+    }),
+  )
+}
+
 export interface CallSourceOptions {
   portal: () => BitrixCaller
   account: AccountKey
@@ -223,6 +268,17 @@ export interface CallSourceOptions {
  */
 export const callSource = (options: CallSourceOptions): MeetingSource => {
   const seen = new Map<string, CallRecord>()
+  const names = new Map<string, string | null>()
+  // The employee's name on the call itself, so a transcript and an agent read who spoke without a person lookup.
+  const named = async (records: readonly CallRecord[]) => {
+    for (const user of new Set(records.map((record) => text(record.PORTAL_USER_ID)))) {
+      if (user === null || names.has(user)) continue
+      names.set(user, await employeeName(options.portal(), user))
+    }
+    return names
+  }
+  const peopleOf = async (record: CallRecord) =>
+    participantsOf(record, options.phoneRegions, options.manager, await named([record]))
   return {
     provider: options.account.provider,
     name: "Bitrix24 telephony",
@@ -237,19 +293,48 @@ export const callSource = (options: CallSourceOptions): MeetingSource => {
       }
       return [...meetings.values()]
     },
+    finds: CALL_FINDS,
+    // A search reads any employee's calls: the users rule decides what a plain sync copies, not what can be found.
+    find: async (window, terms, cursor) => {
+      const before = cursor === null ? null : Number(cursor)
+      const answer = await options.portal().call(STATISTIC, {
+        FILTER: {
+          ...filterOf(terms),
+          ...(window.from === undefined ? {} : { ">=CALL_START_DATE": portalTime(window.from) }),
+          ...(window.to === undefined ? {} : { "<=CALL_START_DATE": portalTime(window.to) }),
+          ...(before ? { "<ID": before } : {}),
+        },
+        // Newest first: cli-core reads two pages a call, and the recent calls are the ones a search is after.
+        SORT: "ID",
+        ORDER: "DESC",
+        start: 0,
+      })
+      if (!Array.isArray(answer.result))
+        throw new CliError("invalid_response", `the portal answered ${STATISTIC} without its list of calls`)
+      const rows = (answer.result as CallRecord[]).filter(
+        (row) => text(row.CALL_ID) && !Number.isNaN(Date.parse(row.CALL_START_DATE)),
+      )
+      for (const row of rows) seen.set(row.CALL_ID, row)
+      const last = Number((answer.result as CallRecord[]).at(-1)?.ID)
+      await named(rows)
+      return {
+        meetings: rows.map((row) => ({
+          meeting: meetingOf(row, options.phoneRegions),
+          participants: participantsOf(row, options.phoneRegions, options.manager, names),
+        })),
+        next: Number.isSafeInteger(last) && last > 1 && (before === null || last < before) ? String(last) : null,
+      }
+    },
     // The owner named this call: the users rule decides what a sync copies, not which call may be read by its id.
     get: async (id) => {
       const record = await callRecord(options.portal(), id)
       if (!record || Number.isNaN(Date.parse(record.CALL_START_DATE))) return null
       seen.set(record.CALL_ID, record)
-      return {
-        meeting: meetingOf(record, options.phoneRegions),
-        participants: participantsOf(record, options.phoneRegions, options.manager),
-      }
+      return { meeting: meetingOf(record, options.phoneRegions), participants: await peopleOf(record) }
     },
     participants: async (id) => {
       const record = seen.get(id)
-      return record ? participantsOf(record, options.phoneRegions, options.manager) : null
+      return record ? peopleOf(record) : null
     },
     transcript: async () => null,
     chat: async () => null,

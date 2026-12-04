@@ -80,8 +80,15 @@ describe("meetings sync imports the portal's calls", () => {
     expect(
       listed.items.map(({ provider_id, title, call }) => [provider_id, title, call.direction, call.client_phone]),
     ).toEqual([
-      ["externalCall.1", "Incoming call from +79000000001", "in", "+79000000001"],
-      ["externalCall.2", "Outgoing call to +79000000002", "out", "+79000000002"],
+      ["externalCall.1", "Incoming call", "in", "+79000000001"],
+      ["externalCall.2", "Outgoing call", "out", "+79000000002"],
+    ])
+    const shown = (await b24(["work", "meetings", "show", "1", "--backend", "archive", "--json"])).json() as {
+      item: { participants: { role: string; name: string | null }[] }
+    }
+    expect(shown.item.participants.map(({ role, name }) => [role, name])).toEqual([
+      ["client", null],
+      ["manager", "Example Owner"],
     ])
   })
 
@@ -96,9 +103,9 @@ describe("meetings sync imports the portal's calls", () => {
       items: { description: string; participants_count: number }[]
     }
     expect(listed.items.map(({ description, participants_count }) => [description, participants_count])).toEqual([
-      ["Incoming call from +79000000001: busy.", 2],
-      ["Outgoing call to +79000000001: failed (Line error).", 2],
-      ["Incoming call from anonymous: not answered.", 1],
+      ["Incoming call: busy.", 2],
+      ["Outgoing call: failed (Line error).", 2],
+      ["Incoming call: not answered.", 1],
     ])
   })
 
@@ -265,6 +272,94 @@ describe("people", () => {
     } finally {
       await store.close()
     }
+  })
+})
+
+/** The call history as voximplant-statistic-get filters it, newest first by `<ID`, two rows a page. */
+const searched =
+  (rows: Record<string, unknown>[]) =>
+  (call: PortalCall): Reply => {
+    const filter = (call.body.FILTER ?? {}) as Record<string, unknown>
+    const fits = (one: Record<string, unknown>) =>
+      (filter["<ID"] === undefined || Number(one.ID) < Number(filter["<ID"])) &&
+      (filter.PORTAL_USER_ID === undefined || String(one.PORTAL_USER_ID) === String(filter.PORTAL_USER_ID)) &&
+      (filter[">=CALL_DURATION"] === undefined || Number(one.CALL_DURATION) >= Number(filter[">=CALL_DURATION"])) &&
+      (filter[">=CALL_START_DATE"] === undefined ||
+        Date.parse(String(one.CALL_START_DATE)) >= Date.parse(String(filter[">=CALL_START_DATE"])))
+    return ok(
+      rows
+        .filter(fits)
+        .sort((a, b) => Number(b.ID) - Number(a.ID))
+        .slice(0, 2),
+    )
+  }
+
+describe("meetings list --backend server searches the portal's calls", () => {
+  const rows = [
+    row(1, { CALL_START_DATE: "2026-11-02T10:00:00+03:00" }),
+    row(2, { PORTAL_USER_ID: "10365", CALL_DURATION: "15" }),
+    row(3, { PORTAL_USER_ID: "10365", CALL_DURATION: "40" }),
+    row(4, { PORTAL_USER_ID: "10365", CALL_DURATION: "300", CALL_START_DATE: "2026-11-21T09:00:00+03:00" }),
+  ]
+  const search = (query: string, more: string[] = ["--json"]) => {
+    const portal = seededCrm({ "voximplant.statistic.get": searched(rows) })
+    return { portal, ran: b24(["work", "meetings", "list", "--backend", "server", query, ...more], { portal }) }
+  }
+
+  it("sends the date and length to the portal, newest first, and lists each call's CALL_ID unstored", async () => {
+    const { portal, ran } = search("started_at>=2026-11-05 duration_ms>20000")
+    const answer = await ran
+    expect(answer.code, answer.err).toBe(0)
+    const listed = answer.json() as { items: { provider_id: string; found_in: string; id: string | null }[] }
+    expect(listed.items.map(({ provider_id, found_in, id }) => [provider_id, found_in, id])).toEqual([
+      ["externalCall.4", "server", null],
+      ["externalCall.3", "server", null],
+    ])
+    const [first, second] = statistic(portal).map(({ body }) => body)
+    expect(first).toMatchObject({
+      FILTER: { ">=CALL_START_DATE": expect.stringMatching(/^2026-11-0[45]T/), ">=CALL_DURATION": 20 },
+      SORT: "ID",
+      ORDER: "DESC",
+    })
+    expect(second?.FILTER).toMatchObject({ "<ID": 3 })
+    const store = await openB24Store(process.env)
+    expect(await store.meetings.meetings({ accountId: 1 })).toEqual([])
+    await store.close()
+  })
+
+  it("finds one employee's calls by manager:, the portal filtering them by PORTAL_USER_ID", async () => {
+    const { portal, ran } = search("manager:10365 started_at>=2026-11-01")
+    const answer = await ran
+    expect(answer.code, answer.err).toBe(0)
+    const listed = answer.json() as { items: { provider_id: string }[] }
+    expect(listed.items.map(({ provider_id }) => provider_id)).toEqual([
+      "externalCall.4",
+      "externalCall.3",
+      "externalCall.2",
+    ])
+    expect(statistic(portal)[0]?.body.FILTER).toMatchObject({ PORTAL_USER_ID: 10365 })
+  })
+
+  it("shows the CALL_ID that meetings sync --meeting takes in its text output too", async () => {
+    const { ran } = search("duration_ms>=300000", [])
+    const answer = await ran
+    expect(answer.code, answer.err).toBe(0)
+    expect(answer.out).toContain("externalCall.4")
+  })
+
+  it("needs no api permission: denying the raw method leaves the search working", async () => {
+    expect((await b24(["work", "config", "set", "permissions.api.voximplant.statistic.get", "deny"])).code).toBe(0)
+    const answer = await search("duration_ms>=300000").ran
+    expect(answer.code, answer.err).toBe(0)
+    expect((answer.json() as { items: unknown[] }).items).toHaveLength(1)
+  })
+
+  it("is named by the sync's warning when no call of the signed-in user was found", async () => {
+    const ran = await b24(["work", "meetings", "sync", "--json"], {
+      portal: portalWith([row(1, { PORTAL_USER_ID: "9" })]),
+    })
+    const [warning] = (ran.json() as { item: { warnings: { message: string }[] } }).item.warnings
+    expect(warning?.message).toContain("b24 work meetings list --backend server 'manager:<their user id>")
   })
 })
 
@@ -496,16 +591,32 @@ describe("meetings transcribe", () => {
     expect(portal.calls.filter(({ method }) => method === "download.json")).toHaveLength(downloads)
   })
 
-  it("names the two channels of a stereo recording, by number", async () => {
-    const portal = portalWith([row(1, { CALL_RECORD_URL: LINK })], {
-      "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
-    })
-    await b24(["work", "meetings", "sync", "--json"], { portal })
-    const stereo = { ...speech, decodeChannels: async () => ({ channels: [pcm, pcm], mixed: false }) }
-    expect((await transcribe(portal, [], stereo)).code).toBe(0)
-    const transcript = await b24(["work", "meetings", "transcript", "1", "--json"])
-    expect(transcript.out).toContain("Channel 1")
-    expect(transcript.out).toContain("Channel 2")
+  it("names each stereo channel by who answered: the employee on an incoming call, the client on an outgoing one", async () => {
+    const speakers = async (callType: string) => {
+      rmSync(process.env.B24_CONFIG_DIR as string, { recursive: true, force: true })
+      const portal = portalWith([row(1, { CALL_RECORD_URL: LINK, CALL_TYPE: callType })], {
+        "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
+      })
+      await b24(["work", "meetings", "sync", "--rescan", "--json"], { portal })
+      // The client's channel comes first in the file but speaks second, as in the owner's recordings.
+      const heard = [
+        [{ start: 1.8, end: 3, text: "Здравствуйте, я по объявлению" }],
+        [{ start: 0.2, end: 1.5, text: "Добрый день, компания Пример" }],
+      ]
+      let next = 0
+      const stereo = {
+        ...speech,
+        decodeChannels: async () => ({ channels: [pcm, pcm], mixed: false }),
+        recognizeLocalPieces: async () => heard[next++ % 2] ?? [],
+      }
+      expect((await transcribe(portal, ["--replace"], stereo)).code).toBe(0)
+      const transcript = (await b24(["work", "meetings", "transcript", "1", "--json"])).json() as {
+        items: { lines: { speaker: string }[] }[]
+      }
+      return transcript.items[0]?.lines.map(({ speaker }) => speaker)
+    }
+    expect(await speakers("2")).toEqual(["Manager (Example Owner)", "Client"])
+    expect(await speakers("1")).toEqual(["Client", "Manager (Example Owner)"])
   })
 
   it("refuses a recording that is not audio, or too large", async () => {
