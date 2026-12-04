@@ -119,6 +119,7 @@ export const transcribeCommand = (deps: TranscribeDeps): Command => {
     const core = await import("@wirecat/cli-core")
     const speech = given ?? core
     const signal = deps.signal()
+    const offline = context.settings.offline === true
     // b24 has no transcribe_* settings of its own: the engine is WireCat's shared speech setting, local when unset.
     const engine = await core.transcriptionEngine({
       app: IDENTITY,
@@ -128,10 +129,21 @@ export const transcribeCommand = (deps: TranscribeDeps): Command => {
       configured: {},
       model,
       notify: deps.progress,
+      offline,
       signal,
       speech: given,
     })
     const { transcribeCalls } = await import("../calls/transcribe.js")
+    const record = offline
+      ? async () => {
+          throw new CliError(
+            "permission_error",
+            "--offline reads only recordings kept on this computer (download_recordings), and this call's is on the " +
+              "portal; run it without --offline to download it",
+            { reason: "offline.refused" },
+          )
+        }
+      : deps.record()
     // Unbounded: run() already stops this cooperative command at its deadline by its signal, and it answers with what
     // it finished; the run's own deadline would throw that answer away instead.
     const report = await context.run(
@@ -140,7 +152,7 @@ export const transcribeCommand = (deps: TranscribeDeps): Command => {
           {
             store: deps.store(),
             accountId: deps.accountId(),
-            record: deps.record(),
+            record,
             recordings: deps.recordings(),
             keep: fromFile<boolean>(context.settings, DOWNLOAD_RECORDINGS, false).value === true,
             decode: async (bytes) => {
