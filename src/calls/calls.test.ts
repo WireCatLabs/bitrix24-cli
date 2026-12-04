@@ -170,6 +170,51 @@ describe("recordings", () => {
   })
 })
 
+describe("meetings sync --meeting copies the one call the owner names", () => {
+  const audio: Reply = { text: AUDIO, headers: { "content-type": "audio/mpeg" } }
+
+  it("whoever took it, with its people and its recording", async () => {
+    expect((await b24(["work", "config", "set", "download_recordings", "true"])).code).toBe(0)
+    const portal = portalWith([row(1), row(3, { PORTAL_USER_ID: "9", CALL_RECORD_URL: LINK, RECORD_FILE_ID: 42 })], {
+      "download.json": audio,
+    })
+    const ran = await b24(["work", "meetings", "sync", "--meeting", "externalCall.3", "--json"], { portal })
+    expect(ran.code, ran.err).toBe(0)
+    expect(ran.json()).toMatchObject({ item: { meetings: 1, participants: 2 } })
+    expect(statistic(portal).map(({ body }) => body.FILTER)).toEqual([{ CALL_ID: "externalCall.3" }])
+    const folder = join(process.env.B24_STATE_DIR as string, "recordings", "work")
+    expect(readdirSync(folder)).toEqual(["externalCall.3.mp3"])
+    const shown = (await b24(["work", "meetings", "show", "1", "--json"])).json() as {
+      item: { provider_id: string; participants: unknown[]; attachments: { local_path: string }[] }
+    }
+    expect(shown.item).toMatchObject({
+      provider_id: "externalCall.3",
+      attachments: [expect.objectContaining({ local_path: join(folder, "externalCall.3.mp3") })],
+    })
+    expect(shown.item.participants).toHaveLength(2)
+    expect(readFileSync(process.env.MESSAGING_STORE as string).includes("faketoken0")).toBe(false)
+  })
+
+  it("is only read by meetings show, which stores nothing", async () => {
+    const portal = portalWith([row(3, { PORTAL_USER_ID: "9" })])
+    const shown = await b24(["work", "meetings", "show", "externalCall.3", "--json"], { portal })
+    expect(shown.code, shown.err).toBe(0)
+    expect(shown.json()).toMatchObject({
+      item: { provider_id: "externalCall.3", found_in: "server" },
+      next: [{ command: "meetings sync", args: { meeting: "externalCall.3" } }],
+    })
+    expect(((await b24(["work", "meetings", "list", "--json"])).json() as { items: unknown[] }).items).toEqual([])
+  })
+
+  it("says the portal has no call by that id, and stores nothing", async () => {
+    const portal = portalWith([row(1)])
+    const ran = await b24(["work", "meetings", "sync", "--meeting", "externalCall.404", "--json"], { portal })
+    expect(ran.code).not.toBe(0)
+    expect(ran.err).toContain("not_found")
+    expect(((await b24(["work", "meetings", "list", "--json"])).json() as { items: unknown[] }).items).toEqual([])
+  })
+})
+
 describe("people", () => {
   it("joins the employee to the CRM user and the caller's mobile to the contact with that number", async () => {
     const portal = portalWith([row(1, { PHONE_NUMBER: "+79000000001" })])

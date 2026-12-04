@@ -198,8 +198,9 @@ export async function* callRecords(
 /** One call read again by its id, for a fresh recording link: the docs say a link is no lasting id. */
 export const callRecord = async (caller: BitrixCaller, callId: string): Promise<CallRecord | null> => {
   const answer = await caller.call(STATISTIC, { FILTER: { CALL_ID: callId } })
-  const rows = Array.isArray(answer.result) ? (answer.result as CallRecord[]) : []
-  return rows.find((row) => row.CALL_ID === callId) ?? null
+  if (!Array.isArray(answer.result))
+    throw new CliError("invalid_response", `the portal answered ${STATISTIC} without its list of calls`)
+  return (answer.result as CallRecord[]).find((row) => row.CALL_ID === callId) ?? null
 }
 
 export interface CallSourceOptions {
@@ -235,6 +236,16 @@ export const callSource = (options: CallSourceOptions): MeetingSource => {
         meetings.set(record.CALL_ID, meetingOf(record, options.phoneRegions))
       }
       return [...meetings.values()]
+    },
+    // The owner named this call: the users rule decides what a sync copies, not which call may be read by its id.
+    get: async (id) => {
+      const record = await callRecord(options.portal(), id)
+      if (!record || Number.isNaN(Date.parse(record.CALL_START_DATE))) return null
+      seen.set(record.CALL_ID, record)
+      return {
+        meeting: meetingOf(record, options.phoneRegions),
+        participants: participantsOf(record, options.phoneRegions, options.manager),
+      }
     },
     participants: async (id) => {
       const record = seen.get(id)
