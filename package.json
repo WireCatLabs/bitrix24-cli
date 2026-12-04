@@ -48,7 +48,7 @@
     "contracts:check": "node --experimental-strip-types scripts/sandboxed.ts cli-contract contracts/plan.json",
     "contracts:upgrade": "pnpm --dir contracts/previous install --frozen-lockfile --ignore-scripts && node --experimental-strip-types scripts/sandboxed.ts cli-contract contracts/upgrade.json",
     "security:no-leak": "cli-testing security no-leak . contracts/no-leak.json",
-    "version:check": "cli-dev version && node --experimental-strip-types scripts/version-level.ts",
+    "version:check": "cli-dev version && cli-dev changelog level",
     "version:sync": "cli-dev version --sync",
     "standards:check": "node config/wirecat/check.mjs",
     "lint:commands": "pnpm build && node --experimental-strip-types scripts/sandboxed.ts cli-dev lint --cli dist/bin/b24.js",
@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "@wirecat/cli-base": "3.2.5",
-    "@wirecat/cli-core": "3.12.10",
+    "@wirecat/cli-core": "3.12.12",
     "commander": "15.0.0",
     "valibot": "1.5.0"
   },
