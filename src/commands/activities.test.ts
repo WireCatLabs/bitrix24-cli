@@ -58,6 +58,16 @@ describe("activities create comment", () => {
     expect(sent(portal, "crm.timeline.bindings.bind")).toHaveLength(0)
   })
 
+  it("takes the comment's text on stdin with --text-file -, as a recording rule sends it", async () => {
+    const { portal, ref } = await synced()
+    const argv = ["work", "activities", "create", "comment", "--subject", ref("deals", DEAL), "--text-file", "-"]
+    const ran = await b24([...argv, "--json"], { portal, stdin: `${TEXT}\nsecond line` })
+    expect(ran.code).toBe(0)
+    expect(sent(portal, "crm.timeline.comment.add").map((one) => one.body)).toEqual([
+      { fields: { ENTITY_ID: DEAL, ENTITY_TYPE: "deal", COMMENT: `${TEXT}\nsecond line` } },
+    ])
+  })
+
   it("makes one comment on the deal and binds it to the contact, whichever --subject comes first", async () => {
     const { portal, ref } = await synced()
     const ran = await b24(comment([`person:crm:${CONTACT}`, ref("deals", DEAL)]), { portal })
