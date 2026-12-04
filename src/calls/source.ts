@@ -15,6 +15,8 @@ import { portalTime } from "../crm/values.js"
 import type { Recordings } from "./recordings.js"
 
 export const STATISTIC = "voximplant.statistic.get"
+/** Rows a page of `voximplant.statistic.get` holds (apidocs): a shorter page is the last. */
+const STATISTIC_PAGE = 50
 
 /**
  * A call's row is written when the call ends, with its start time, so each sync reads again the three hours before
@@ -240,7 +242,7 @@ const filterOf = (terms: readonly MeetingTerm[]): Filter => {
     {},
     ...once.map(({ predicate }): Filter => {
       if (predicate.field === "manager")
-        return /^[1-9]\d{0,15}$/.test(predicate.value) ? { PORTAL_USER_ID: Number(predicate.value) } : {}
+        return /^[1-9]\d{0,14}$/.test(predicate.value) ? { PORTAL_USER_ID: Number(predicate.value) } : {}
       if (predicate.field === "provider_id") return { CALL_ID: predicate.value }
       if (predicate.field === "duration_ms") return durationFilter(predicate)
       return {}
@@ -316,13 +318,15 @@ export const callSource = (options: CallSourceOptions): MeetingSource => {
       )
       for (const row of rows) seen.set(row.CALL_ID, row)
       const last = Number((answer.result as CallRecord[]).at(-1)?.ID)
-      await named(rows)
+      const full = answer.result.length >= STATISTIC_PAGE
       return {
+        // No name lookups here: a plain `meetings list` asks too, and a list shows no participant's name.
         meetings: rows.map((row) => ({
           meeting: meetingOf(row, options.phoneRegions),
-          participants: participantsOf(row, options.phoneRegions, options.manager, names),
+          participants: participantsOf(row, options.phoneRegions, options.manager),
         })),
-        next: Number.isSafeInteger(last) && last > 1 && (before === null || last < before) ? String(last) : null,
+        next:
+          full && Number.isSafeInteger(last) && last > 1 && (before === null || last < before) ? String(last) : null,
       }
     },
     // The owner named this call: the users rule decides what a sync copies, not which call may be read by its id.

@@ -275,7 +275,7 @@ describe("people", () => {
   })
 })
 
-/** The call history as voximplant-statistic-get filters it, newest first by `<ID`, two rows a page. */
+/** Pages of 50, as apidocs voximplant-statistic-get gives them. */
 const searched =
   (rows: Record<string, unknown>[]) =>
   (call: PortalCall): Reply => {
@@ -290,7 +290,7 @@ const searched =
       rows
         .filter(fits)
         .sort((a, b) => Number(b.ID) - Number(a.ID))
-        .slice(0, 2),
+        .slice(0, 50),
     )
   }
 
@@ -315,13 +315,13 @@ describe("meetings list --backend server searches the portal's calls", () => {
       ["externalCall.4", "server", null],
       ["externalCall.3", "server", null],
     ])
-    const [first, second] = statistic(portal).map(({ body }) => body)
-    expect(first).toMatchObject({
+    const sent = statistic(portal).map(({ body }) => body)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({
       FILTER: { ">=CALL_START_DATE": expect.stringMatching(/^2026-11-0[45]T/), ">=CALL_DURATION": 20 },
       SORT: "ID",
       ORDER: "DESC",
     })
-    expect(second?.FILTER).toMatchObject({ "<ID": 3 })
     const store = await openB24Store(process.env)
     expect(await store.meetings.meetings({ accountId: 1 })).toEqual([])
     await store.close()
@@ -338,6 +338,20 @@ describe("meetings list --backend server searches the portal's calls", () => {
       "externalCall.2",
     ])
     expect(statistic(portal)[0]?.body.FILTER).toMatchObject({ PORTAL_USER_ID: 10365 })
+  })
+
+  it("reads the next page below the last id only after a full page", async () => {
+    const many = Array.from({ length: 60 }, (_, at) => row(at + 1))
+    const portal = seededCrm({ "voximplant.statistic.get": searched(many) })
+    const answer = await b24(["work", "meetings", "list", "--backend", "server", "--limit", "100", "--json"], {
+      portal,
+    })
+    expect(answer.code, answer.err).toBe(0)
+    expect((answer.json() as { items: unknown[] }).items).toHaveLength(60)
+    expect(statistic(portal).map(({ body }) => (body.FILTER as Record<string, unknown>)["<ID"])).toEqual([
+      undefined,
+      11,
+    ])
   })
 
   it("shows the CALL_ID that meetings sync --meeting takes in its text output too", async () => {
@@ -617,6 +631,13 @@ describe("meetings transcribe", () => {
     }
     expect(await speakers("2")).toEqual(["Manager (Example Owner)", "Client"])
     expect(await speakers("1")).toEqual(["Client", "Manager (Example Owner)"])
+    expect(await speakers("5")).toEqual(["Channel 2", "Channel 1"])
+  })
+
+  it("keeps channel numbers when one channel is silent: it tells nothing about who answered", async () => {
+    const { dialogue } = await import("./transcribe.js")
+    const said = dialogue([[], [{ start: 0.2, end: 1, text: "Алло" }]], 2000, { direction: "in", manager: "Anna" })
+    expect(said.map(({ speaker }) => speaker)).toEqual(["Channel 2"])
   })
 
   it("refuses a recording that is not audio, or too large", async () => {
