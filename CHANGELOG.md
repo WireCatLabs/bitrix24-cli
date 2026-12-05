@@ -12,9 +12,10 @@ Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest firs
   no phone yet: run `b24 work sync --rescan` once. A live `leads list` or `leads get` still reads no lead phones.
 - **A client joined to their call keeps their name.** Before, a CRM contact joined to a caller known only by number
   often lost its name on the call. Built on @wirecat/cli-core 3.14.4 (was 3.14.3).
-- **The 0.35.0 entry is corrected.** It said an older cli-core cannot read the store and that b24's `sync` joins
-  contacts by name. Every tool on cli-core 3.0 or later reads the store (its oldest readable version stays 79), and
-  only `wcat`'s people scan joins by name.
+- **Correction to 0.35.0**, whose entry a released section keeps as it was. It said a CLI on an older cli-core
+  cannot read the store and that the first `sync` joins contacts by name. Every tool on cli-core 3.0 or later reads
+  the store (its oldest readable version stays 79), and only `wcat`'s people scan joins by name; b24's `sync` does
+  not.
 
 ## 0.36.4 — 05.12.2026
 
@@ -109,10 +110,10 @@ Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest firs
 ### Fixed
 
 - **b24 reads and writes the store the other WireCat tools now use.** cli-core 3.12.0 moves the store to version 89
-  (notifications); every tool on cli-core 3.0 or later still reads it. A sync started from
+  (notifications), and a CLI on an older cli-core cannot read a store a newer one has migrated. A sync started from
   WireCat Desktop prints progress lines that Desktop shows. `search all` also matches the values of a deal's or a
-  lead's fields. `wcat`'s next people scan (not b24's own sync) joins CRM contacts that share one full name;
-  `people unmerge` takes a join back. Built on @wirecat/cli-core 3.12.0 and @wirecat/cli-base 3.2.5 (were 3.9.0 and 3.2.4).
+  lead's fields. The first `sync` after the upgrade joins CRM contacts that share one full name; `people unmerge`
+  takes a join back. Built on @wirecat/cli-core 3.12.0 and @wirecat/cli-base 3.2.5 (were 3.9.0 and 3.2.4).
 - **A call that fails to transcribe says what to do.** `meetings transcribe` runs on cli-core's shared transcription
   engine, as Beeline, Asterisk and Zoom do: each failed call carries `engine` (who heard the audio) and `fix` (the
   exact command that fixes the cause or runs the call again, or `null`), in the same wording. A speech model gone from
