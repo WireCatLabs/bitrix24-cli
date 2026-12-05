@@ -159,7 +159,8 @@ whoever speaks first answered the phone. On an incoming call that is the employe
 The text names them "Manager (employee's name)" and "Client". A voice menu, or a word the model heard in silence,
 can make the guess wrong. A callback or informational call, a channel with no speech, or a recording without two
 channels keeps "Channel 1" and "Channel 2". So does a call whose two sides first speak more than 10 seconds apart:
-that recording most likely started mid-conversation, and the first voice is not the one who answered. A call of more
+that recording most likely started mid-conversation, and the first voice is not the one who answered. A long hold
+before the answer keeps the numbers too. A call of more
 than an hour is skipped.
 
 ## Permissions

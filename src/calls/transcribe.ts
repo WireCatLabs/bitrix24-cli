@@ -104,7 +104,8 @@ const speakersOf = (channels: readonly TimedText[][], sides: CallSides): (string
   )
   if (channels.length !== 2 || !sides.direction || !firsts.every(Number.isFinite)) return numbered
   // On a recording that starts mid-conversation the first voice is whoever was talking then, not who answered; the
-  // other side answering only many seconds later is the sign of it (a real greeting gets a reply within ~3 s).
+  // other side answering only many seconds later is the sign of it (5 real calls, 2026-12-05: a greeting got its reply
+  // in 1.2-3.1 s; the one recording that began mid-conversation had a 15.1 s gap).
   if (Math.abs((firsts[0] as number) - (firsts[1] as number)) > ANSWER_GAP_S) return numbered
   const answered = firsts.indexOf(firsts.reduce((one, other) => Math.min(one, other), Infinity))
   const manager = sides.manager ? `Manager (${sides.manager})` : "Manager"
