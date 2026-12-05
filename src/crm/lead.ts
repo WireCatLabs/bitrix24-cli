@@ -1,7 +1,7 @@
 import { type CrmItem, type CrmPipeline, crmValues } from "@wirecat/cli-core"
 import { contactsOn } from "./deal.js"
 import type { ItemType } from "./items.js"
-import { fullName, type Raw } from "./values.js"
+import { contacts, fullName, type Raw } from "./values.js"
 
 const { amountOf, epoch, id, text } = crmValues
 
@@ -19,6 +19,7 @@ export const fromBitrixLead = (raw: Raw, metadata?: CrmItem["metadata"]): CrmIte
     people: contactsOn(raw),
     contactName: fullName(raw.name, raw.secondName, raw.lastName),
     companyName: text(raw.companyTitle),
+    ...(Array.isArray(raw.phone) ? { contactPhones: contacts(raw.phone).map(({ value }) => value) } : {}),
     createdAt: epoch(raw.createdTime),
     updatedAt: epoch(raw.updatedTime),
     url: text(raw.url),
@@ -52,3 +53,9 @@ export const LEAD: ItemType = {
   ],
   words: ["title"],
 }
+
+/**
+ * Read only for the copy (a sync, a write's answer): it holds the chosen users' own leads, while a live list shows any
+ * lead, and a lead keeps its client's phones on itself (clients.test).
+ */
+export const LEAD_COPY_SELECT = ["phone"]

@@ -109,8 +109,10 @@ joins nobody. With it, a call from a mobile number joins the contact, the WhatsA
 calls from another phone system that have the same number. A landline joins nobody on its own: an office line is
 everyone's who works there.
 
-The number finds only a contact your copy holds, which `sync` takes from the users you chose in `unassigned`, else
-from you.
+The number finds only a contact or lead your copy holds, which `sync` takes from the users you chose in `unassigned`,
+else from you. A lead with no contact is a client of its own, named as the lead names them, so a call from its
+mobile joins it; several leads from one number are one client. Leads copied by an older b24 have no phone yet:
+`b24 work sync --rescan` reads them again.
 A colleague's call copied with `--meeting` finds their client only once that colleague is in `unassigned` (an
 administrator's webhook may choose any employee) and `b24 work sync` has run. The portal's own link from a call to a
 CRM record is shown in the call's metadata, never used to join: a contact copied only for it would leave the copy at

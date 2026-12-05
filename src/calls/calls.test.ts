@@ -282,6 +282,33 @@ describe("people", () => {
       await store.close()
     }
   })
+
+  it("joins a caller with no contact to the leads they left from that mobile, under the lead's name", async () => {
+    const portal = portalWith([row(1, { PHONE_NUMBER: "+79000000002", CRM_ENTITY_TYPE: "LEAD", CRM_ENTITY_ID: "1" })])
+    const lead = { assignedById: 7, name: "Pavel", lastName: "Example", stageId: "NEW" }
+    const first = portal.put("lead", {
+      ...lead,
+      title: "Call back",
+      phone: [{ valueTypeId: "MOBILE", value: "8 900 000-00-02" }],
+    })
+    const again = portal.put("lead", {
+      ...lead,
+      title: "Asks again",
+      phone: [{ valueTypeId: "WORK", value: "+79000000002" }],
+    })
+    expect((await b24(["work", "meetings", "sync", "--json"], { portal })).code).toBe(0)
+    expect((await b24(["work", "sync", "--json"], { portal })).code).toBe(0)
+    const store = await openB24Store(process.env)
+    try {
+      const personOf = (id: string) => store.people.personOf({ provider: "bitrix24", id })
+      const caller = await personOf("phone:+79000000002")
+      expect(caller?.name).toBe("Pavel Example")
+      expect((await personOf(`${HOST}/lead/${first}`))?.uid).toBe(caller?.uid)
+      expect((await personOf(`${HOST}/lead/${again}`))?.uid).toBe(caller?.uid)
+    } finally {
+      await store.close()
+    }
+  })
 })
 
 /** Pages of 50, as apidocs voximplant-statistic-get gives them. */

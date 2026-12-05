@@ -2,6 +2,21 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## Unreleased
+
+### Fixed
+
+- **A call from a client who only left leads finds them.** `sync` now copies a lead's own phones, and a lead that
+  names no contact becomes a client of its own, named as the lead names them, so a call from that mobile joins it
+  and shows the name. Several leads from one number are one client when they give one name. Leads copied before have
+  no phone yet: run `b24 work sync --rescan` once. A live `leads list` or `leads get` still reads no lead phones.
+- **A client joined to their call keeps their name.** Before, a CRM contact joined to a caller known only by number
+  often lost its name on the call. Built on @wirecat/cli-core 3.14.4 (was 3.14.3).
+- **Correction to 0.35.0**, whose entry a released section keeps as it was. It said a CLI on an older cli-core
+  cannot read the store and that the first `sync` joins contacts by name. Every tool on cli-core 3.0 or later reads
+  the store (its oldest readable version stays 79), and only `wcat`'s people scan joins by name; b24's `sync` does
+  not.
+
 ## 0.36.4 — 05.12.2026
 
 ### Fixed
