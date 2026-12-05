@@ -24,7 +24,7 @@ import { DEAL, fromBitrixDeal } from "./deal.js"
 import { loadFields } from "./fields.js"
 import { recordFiles } from "./files.js"
 import { type ItemType, listedRows } from "./items.js"
-import { fromBitrixLead, LEAD } from "./lead.js"
+import { fromBitrixLead, LEAD, LEAD_COPY_SELECT } from "./lead.js"
 import { ORGANIZATION, toOrganization } from "./organization.js"
 import { NO_MEMORY, type OwnMemory } from "./own-memory.js"
 import { PERSON, toPerson } from "./person.js"
@@ -220,6 +220,11 @@ export const bitrixCrmSource = (
     ...TYPES[kind].select,
     ...defined.map(({ code }) => code),
   ]
+  // A write's answer is saved into the copy too: without the lead's phones it would drop the lead's own client.
+  const copySelect = (kind: CrmKind, defined: readonly CrmField[]) => [
+    ...selectOf(kind, defined),
+    ...(kind === "lead" ? LEAD_COPY_SELECT : []),
+  ]
   let clients: ReturnType<typeof namedClients> | undefined
   const list = (caller: BitrixCaller, kind: CrmKind, select: readonly string[], filter: unknown[]) =>
     caller.call(`crm.${TYPES[kind].type}.list`, {
@@ -414,7 +419,7 @@ export const bitrixCrmSource = (
           ? (await clientsOf(caller, assignees, started, since))[kind]
           : clients
       const defined = await custom(kind, caller)
-      const select = [...TYPES[kind].select, ...defined.map(({ code }) => code)]
+      const select = copySelect(kind, defined)
       const finish = async (rows: Raw[], ended: boolean) =>
         completed[kind](
           rows.map((raw) => mapped(kind, raw, defined)),
@@ -493,7 +498,7 @@ export const bitrixCrmSource = (
       const defined = await custom(kind, portal())
       const answer = await portal().call(`crm.${TYPES[kind].type}.get`, {
         id: Number(externalId),
-        select: [...TYPES[kind].select, ...defined.map(({ code }) => code)],
+        select: copySelect(kind, defined),
       })
       const raw = fieldOf(answer.result, "item")
       if (!isRaw(raw)) throw new CliError("not_found", `the portal has no ${kind} ${externalId}`)
