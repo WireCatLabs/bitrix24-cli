@@ -86,11 +86,15 @@ export interface CallSides {
   manager: string | null
 }
 
+/** Longer than this between the two sides' first words, and who spoke first no longer says who answered. */
+const ANSWER_GAP_S = 10
+
 /**
  * Each channel's speaker. Bitrix24 does not say which side its stereo recordings put on which channel, and owners
  * found the client on the first one, so the side is read per call: whoever speaks first answered the phone, the
  * employee on an incoming call and the client on an outgoing one. A silent channel tells nothing about who answered,
- * so without a direction or with one channel silent the channels keep their numbers.
+ * so without a direction, with one channel silent, or with the sides' first words far apart the channels keep their
+ * numbers.
  */
 const speakersOf = (channels: readonly TimedText[][], sides: CallSides): (string | null)[] => {
   if (channels.length < 2) return channels.map(() => null)
@@ -99,6 +103,9 @@ const speakersOf = (channels: readonly TimedText[][], sides: CallSides): (string
     pieces.reduce((first, { start, text }) => (text.trim() ? Math.min(first, start) : first), Infinity),
   )
   if (channels.length !== 2 || !sides.direction || !firsts.every(Number.isFinite)) return numbered
+  // On a recording that starts mid-conversation the first voice is whoever was talking then, not who answered; the
+  // other side answering only many seconds later is the sign of it (a real greeting gets a reply within ~3 s).
+  if (Math.abs((firsts[0] as number) - (firsts[1] as number)) > ANSWER_GAP_S) return numbered
   const answered = firsts.indexOf(firsts.reduce((one, other) => Math.min(one, other), Infinity))
   const manager = sides.manager ? `Manager (${sides.manager})` : "Manager"
   const [answerer, caller] = sides.direction === "in" ? [manager, "Client"] : ["Client", manager]
