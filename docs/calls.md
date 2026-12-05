@@ -101,13 +101,20 @@ as `79000000001`, needs its country:
 
 ```sh
 b24 work config set phone_region ru        # or several: ru,kz
-b24 work meetings sync --rescan            # read the calls again with it
+b24 work meetings sync --rescan            # read the calls again with it; each keeps one client
 ```
 
 Without `phone_region`, or when two of its countries read a number differently, the number is kept as written and
 joins nobody. With it, a call from a mobile number joins the contact, the WhatsApp or Telegram account, or the
 calls from another phone system that have the same number. A landline joins nobody on its own: an office line is
 everyone's who works there.
+
+The number finds only a contact your copy holds, which `sync` takes from the users you chose in `unassigned`, else
+from you.
+A colleague's call copied with `--meeting` finds their client only once that colleague is in `unassigned` (an
+administrator's webhook may choose any employee) and `b24 work sync` has run. The portal's own link from a call to a
+CRM record is shown in the call's metadata, never used to join: a contact copied only for it would leave the copy at
+the next sync, which keeps just the chosen users' clients.
 
 ```sh
 wcat context person:12        # the client's history: messages, mail and calls, newest first
@@ -151,7 +158,10 @@ recording is the employee, and it is not always the same channel. So each call i
 whoever speaks first answered the phone. On an incoming call that is the employee, on an outgoing call the client.
 The text names them "Manager (employee's name)" and "Client". A voice menu, or a word the model heard in silence,
 can make the guess wrong. A callback or informational call, a channel with no speech, or a recording without two
-channels keeps "Channel 1" and "Channel 2". A call of more than an hour is skipped.
+channels keeps "Channel 1" and "Channel 2". So does a call whose two sides first speak more than 10 seconds apart:
+that recording most likely started mid-conversation, and the first voice is not the one who answered. A long hold
+before the answer keeps the numbers too. A call of more
+than an hour is skipped.
 
 ## Permissions
 

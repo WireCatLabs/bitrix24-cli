@@ -162,10 +162,13 @@ const participantsOf = (
   if (!raw || !isDialable(raw)) return staff
   const phone = e164(raw, regions)
   const crm = text(record.CRM_ENTITY_TYPE)
+  const written = `number:${raw.replace(/\s/g, "")}`
   const client: SourceParticipant = {
     ...NONE,
     // What cli-core matches to the CRM contact or messenger person with the same number (NEED-2600).
-    identityExternalId: phone ? `phone:${phone}` : `number:${raw.replace(/\s/g, "")}`,
+    identityExternalId: phone ? `phone:${phone}` : written,
+    // A copy made before `phone_region` was set stored the number as written; the call keeps one client.
+    ...(phone ? { replaces: written } : {}),
     email: null,
     phone,
     displayName: null,

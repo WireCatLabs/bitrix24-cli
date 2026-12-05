@@ -122,6 +122,15 @@ describe("meetings sync imports the portal's calls", () => {
       items: { call: { client_phone: string } }[]
     }
     expect(listed.items.map((one) => one.call.client_phone)).toEqual(["+79000000001", "+79000000001"])
+    const after = await openB24Store(process.env)
+    const calls = await after.meetings.meetings({ accountId: 1 })
+    const clients = await Promise.all(
+      calls.map(async ({ id }) =>
+        (await after.meetings.meeting(id))?.participants.filter(({ role }) => role === "client"),
+      ),
+    )
+    await after.close()
+    expect(clients.map((one) => one?.length)).toEqual([1, 1])
   })
 
   it("says whose calls it read, and at none names the owner's command to widen it and --meeting", async () => {
@@ -638,6 +647,23 @@ describe("meetings transcribe", () => {
     const { dialogue } = await import("./transcribe.js")
     const said = dialogue([[], [{ start: 0.2, end: 1, text: "Алло" }]], 2000, { direction: "in", manager: "Anna" })
     expect(said.map(({ speaker }) => speaker)).toEqual(["Channel 2"])
+  })
+
+  it("keeps channel numbers when the recording starts mid-conversation: the other side speaks long after", async () => {
+    const { dialogue } = await import("./transcribe.js")
+    const sides = { direction: "in" as const, manager: "Anna" }
+    const late = dialogue(
+      [[{ start: 17.8, end: 19, text: "Да, понял" }], [{ start: 2.7, end: 4, text: "и еще по договору" }]],
+      20000,
+      sides,
+    )
+    expect(late.map(({ speaker }) => speaker)).toEqual(["Channel 2", "Channel 1"])
+    const prompt = dialogue(
+      [[{ start: 3.7, end: 5, text: "Здравствуйте" }], [{ start: 2.5, end: 3, text: "Добрый день" }]],
+      6000,
+      sides,
+    )
+    expect(prompt.map(({ speaker }) => speaker)).toEqual(["Manager (Anna)", "Client"])
   })
 
   it("refuses a recording that is not audio, or too large", async () => {
