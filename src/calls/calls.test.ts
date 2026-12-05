@@ -666,6 +666,38 @@ describe("meetings transcribe", () => {
     expect(prompt.map(({ speaker }) => speaker)).toEqual(["Manager (Anna)", "Client"])
   })
 
+  it("a run that hears what an earlier run heard makes that earlier transcript live again", async () => {
+    const portal = portalWith([row(1, { CALL_RECORD_URL: LINK, CALL_TYPE: "2" })], {
+      "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
+    })
+    await b24(["work", "meetings", "sync", "--json"], { portal })
+    const midConversation = [
+      [{ start: 17.8, end: 19, text: "Да, понял" }],
+      [{ start: 2.7, end: 4, text: "и еще по договору" }],
+    ]
+    const greeting = [
+      [{ start: 1.8, end: 3, text: "Здравствуйте, я по объявлению" }],
+      [{ start: 0.2, end: 1.5, text: "Добрый день, компания Пример" }],
+    ]
+    const long = { samples: new Float32Array(16_000 * 20), rate: 16_000 }
+    const speakers = async (heard: typeof greeting) => {
+      let next = 0
+      const stereo = {
+        ...speech,
+        decodeChannels: async () => ({ channels: [long, long], mixed: false }),
+        recognizeLocalPieces: async () => heard[next++ % 2] ?? [],
+      }
+      expect((await transcribe(portal, ["--replace"], stereo)).code).toBe(0)
+      const transcript = (await b24(["work", "meetings", "transcript", "1", "--json"])).json() as {
+        items: { lines: { speaker: string }[] }[]
+      }
+      return transcript.items[0]?.lines.map(({ speaker }) => speaker)
+    }
+    expect(await speakers(midConversation)).toEqual(["Channel 2", "Channel 1"])
+    expect(await speakers(greeting)).toEqual(["Manager (Example Owner)", "Client"])
+    expect(await speakers(midConversation)).toEqual(["Channel 2", "Channel 1"])
+  })
+
   it("refuses a recording that is not audio, or too large", async () => {
     const portal = portalWith(
       [
