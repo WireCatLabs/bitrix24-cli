@@ -158,15 +158,11 @@ In a terminal a run has 15 minutes unless you give `--timeout`; an agent's run o
 finished. Its answer names the calls it finished and the command that transcribes the rest.
 
 A recording kept by `download_recordings` is read from this computer. Any other is downloaded for the
-transcription, and kept only when `download_recordings` is on. Bitrix24 does not say which side of a stereo
-recording is the employee, and it is not always the same channel. So each call is read on its own, as a guess:
-whoever speaks first answered the phone. On an incoming call that is the employee, on an outgoing call the client.
-The text names them "Manager (employee's name)" and "Client". A voice menu, or a word the model heard in silence,
-can make the guess wrong. A callback or informational call, a channel with no speech, or a recording without two
-channels keeps "Channel 1" and "Channel 2". So does a call whose two sides first speak more than 10 seconds apart:
-that recording most likely started mid-conversation, and the first voice is not the one who answered. A long hold
-before the answer keeps the numbers too. A call of more
-than an hour is skipped.
+transcription, and kept only when `download_recordings` is on. A stereo recording has the employee on the first
+channel and the client on the second, on incoming and outgoing calls alike. The text names them "Manager (employee's
+name)" and "Client". Bitrix24 does not document this order: it was measured on one portal's recordings, so tell us if
+your transcripts show the names the wrong way round. A callback or informational call keeps "Channel 1" and
+"Channel 2", and a recording with one channel has no names. A call of more than an hour is skipped.
 
 ## Permissions
 

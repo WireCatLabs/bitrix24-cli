@@ -641,14 +641,14 @@ describe("meetings transcribe", () => {
     expect(portal.calls.filter(({ method }) => method === "download.json")).toHaveLength(downloads)
   })
 
-  it("names each stereo channel by who answered: the employee on an incoming call, the client on an outgoing one", async () => {
+  it("names the first stereo channel the employee and the second the client, whoever speaks first", async () => {
     const speakers = async (callType: string) => {
       rmSync(process.env.B24_CONFIG_DIR as string, { recursive: true, force: true })
       const portal = portalWith([row(1, { CALL_RECORD_URL: LINK, CALL_TYPE: callType })], {
         "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
       })
       await b24(["work", "meetings", "sync", "--rescan", "--json"], { portal })
-      // The client's channel comes first in the file but speaks second, as in the owner's recordings.
+      // The client speaks first on both directions, so the order of speaking cannot be what names the channels.
       const heard = [
         [{ start: 1.8, end: 3, text: "Здравствуйте, я по объявлению" }],
         [{ start: 0.2, end: 1.5, text: "Добрый день, компания Пример" }],
@@ -665,32 +665,84 @@ describe("meetings transcribe", () => {
       }
       return transcript.items[0]?.lines.map(({ speaker }) => speaker)
     }
-    expect(await speakers("2")).toEqual(["Manager (Example Owner)", "Client"])
+    expect(await speakers("2")).toEqual(["Client", "Manager (Example Owner)"])
     expect(await speakers("1")).toEqual(["Client", "Manager (Example Owner)"])
     expect(await speakers("5")).toEqual(["Channel 2", "Channel 1"])
   })
 
-  it("keeps channel numbers when one channel is silent: it tells nothing about who answered", async () => {
-    const { dialogue } = await import("./transcribe.js")
-    const said = dialogue([[], [{ start: 0.2, end: 1, text: "Алло" }]], 2000, { direction: "in", manager: "Anna" })
-    expect(said.map(({ speaker }) => speaker)).toEqual(["Channel 2"])
-  })
+  describe("speakers of a stereo call, by the shapes real recordings take", () => {
+    const outgoing = { direction: "out" as const, manager: "Anna" }
+    const speakers = async (
+      channels: { start: number; end: number; text: string }[][],
+      sides: Parameters<typeof import("./transcribe.js").dialogue>[2] = outgoing,
+    ) => {
+      const { dialogue } = await import("./transcribe.js")
+      return dialogue(channels, 60_000, sides).map(({ speaker, text }) => `${speaker}: ${text}`)
+    }
 
-  it("keeps channel numbers when the recording starts mid-conversation: the other side speaks long after", async () => {
-    const { dialogue } = await import("./transcribe.js")
-    const sides = { direction: "in" as const, manager: "Anna" }
-    const late = dialogue(
-      [[{ start: 17.8, end: 19, text: "Да, понял" }], [{ start: 2.7, end: 4, text: "и еще по договору" }]],
-      20000,
-      sides,
-    )
-    expect(late.map(({ speaker }) => speaker)).toEqual(["Channel 2", "Channel 1"])
-    const prompt = dialogue(
-      [[{ start: 3.7, end: 5, text: "Здравствуйте" }], [{ start: 2.5, end: 3, text: "Добрый день" }]],
-      6000,
-      sides,
-    )
-    expect(prompt.map(({ speaker }) => speaker)).toEqual(["Manager (Anna)", "Client"])
+    it("an outgoing call the client picks up in silence: the employee speaks first", async () => {
+      const said = await speakers([
+        [
+          { start: 4.7, end: 6.2, text: "Алло, Пётр, это Анна" },
+          { start: 7.6, end: 9, text: "Пара вопросов" },
+        ],
+        [{ start: 6.4, end: 6.8, text: "Угу" }],
+      ])
+      expect(said).toEqual(["Manager (Anna): Алло, Пётр, это Анна", "Client: Угу", "Manager (Anna): Пара вопросов"])
+    })
+
+    it("an outgoing call to a company whose voice menu speaks first, the employee's word heard under it", async () => {
+      const said = await speakers([
+        [
+          { start: 0.27, end: 3.2, text: "Когда ждать" },
+          { start: 15.9, end: 21, text: "Здравствуйте, я по объекту" },
+        ],
+        [
+          { start: 0.37, end: 2.8, text: "Разговор может быть записан" },
+          { start: 12.5, end: 13.8, text: "Компания Пример" },
+        ],
+      ])
+      expect(said).toEqual([
+        "Manager (Anna): Когда ждать",
+        "Client: Разговор может быть записан",
+        "Client: Компания Пример",
+        "Manager (Anna): Здравствуйте, я по объекту",
+      ])
+    })
+
+    it("an outgoing call whose voice menu plays long before anyone answers", async () => {
+      const said = await speakers([
+        [{ start: 26.3, end: 26.7, text: "Алло" }],
+        [
+          { start: 0.34, end: 1.9, text: "Разговор может быть записан" },
+          { start: 25.9, end: 29.3, text: "Здравствуйте" },
+        ],
+      ])
+      expect(said).toEqual(["Client: Разговор может быть записан", "Client: Здравствуйте", "Manager (Anna): Алло"])
+    })
+
+    it("an incoming call recorded from mid-conversation: the client is talking when it starts", async () => {
+      const said = await speakers(
+        [[{ start: 17.8, end: 19, text: "Да, понял" }], [{ start: 2.7, end: 4, text: "и еще по договору" }]],
+        { direction: "in", manager: "Anna" },
+      )
+      expect(said).toEqual(["Client: и еще по договору", "Manager (Anna): Да, понял"])
+    })
+
+    it("a call where only one side was heard", async () => {
+      expect(await speakers([[], [{ start: 0.2, end: 1, text: "Алло" }]])).toEqual(["Client: Алло"])
+    })
+
+    it("keeps channel numbers on a callback or an informational call, and no name on one channel", async () => {
+      const heard = [[{ start: 0.2, end: 1, text: "Алло" }], [{ start: 1.2, end: 2, text: "Да" }]]
+      expect(await speakers(heard, { direction: null, manager: "Anna" })).toEqual(["Channel 1: Алло", "Channel 2: Да"])
+      expect(await speakers(heard.slice(0, 1))).toEqual(["null: Алло"])
+    })
+
+    it("names the employee Manager when the portal gave no name", async () => {
+      const heard = [[{ start: 0.2, end: 1, text: "Алло" }], [{ start: 1.2, end: 2, text: "Да" }]]
+      expect(await speakers(heard, { direction: "in", manager: null })).toEqual(["Manager: Алло", "Client: Да"])
+    })
   })
 
   it("a run that hears what an earlier run heard makes that earlier transcript live again", async () => {
@@ -716,13 +768,13 @@ describe("meetings transcribe", () => {
       }
       expect((await transcribe(portal, ["--replace"], stereo)).code).toBe(0)
       const transcript = (await b24(["work", "meetings", "transcript", "1", "--json"])).json() as {
-        items: { lines: { speaker: string }[] }[]
+        items: { lines: { text: string }[] }[]
       }
-      return transcript.items[0]?.lines.map(({ speaker }) => speaker)
+      return transcript.items[0]?.lines.map(({ text }) => text)
     }
-    expect(await speakers(midConversation)).toEqual(["Channel 2", "Channel 1"])
-    expect(await speakers(greeting)).toEqual(["Manager (Example Owner)", "Client"])
-    expect(await speakers(midConversation)).toEqual(["Channel 2", "Channel 1"])
+    expect(await speakers(midConversation)).toEqual(["и еще по договору", "Да, понял"])
+    expect(await speakers(greeting)).toEqual(["Добрый день, компания Пример", "Здравствуйте, я по объявлению"])
+    expect(await speakers(midConversation)).toEqual(["и еще по договору", "Да, понял"])
   })
 
   it("refuses a recording that is not audio, or too large", async () => {
