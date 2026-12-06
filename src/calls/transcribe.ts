@@ -9,6 +9,7 @@ import {
   type MeetingTranscriptionSource,
   type MeetingTranscriptReceiptStore,
   type Pcm,
+  type RunBudget,
   type TimedText,
   type TranscriptionEngine,
   transcribeMeeting,
@@ -34,6 +35,16 @@ export interface TranscribeOptions {
   progress?: (line: string) => void
   /** Checked before each call: once it aborts, the run stops after the call it is on and keeps what it did. */
   signal?: AbortSignal
+  /** Asked before each call: it says no once the next call would not end before the run's deadline. */
+  budget?: Pick<RunBudget, "take">
+}
+
+/** The report, and which calls it finished and left: the shared report shape has no room for them. */
+export interface TranscribeRun {
+  report: TranscribeReport
+  transcribed: number[]
+  /** The calls not reached before the run stopped, newest first; empty unless `report.stopped`. */
+  left: number[]
 }
 
 export interface TranscribeReport {
@@ -173,16 +184,19 @@ const recordingOf = async (ports: TranscribePorts, callId: string) => {
 }
 
 /** Calls the query names that have no transcript yet, newest first; one that fails is reported and the rest go on. */
-export const transcribeCalls = async (
-  ports: TranscribePorts,
-  options: TranscribeOptions,
-): Promise<TranscribeReport> => {
+export const transcribeCalls = async (ports: TranscribePorts, options: TranscribeOptions): Promise<TranscribeRun> => {
   const { store, accountId } = ports
   const calls = (await store.meetings({ accountId, query: options.query })).sort(
     (a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0),
   )
-  const pending = []
+  const pending: typeof calls = []
   const report: TranscribeReport = { transcribed: 0, audio_ms: 0, failed: [], remaining: 0, stopped: false }
+  const run: TranscribeRun = { report, transcribed: [], left: [] }
+  const stopAt = (index: number, stopped = true) => {
+    report.remaining = pending.length - index
+    report.stopped = stopped
+    if (stopped) run.left = pending.slice(index).map(({ id }) => id)
+  }
   const failed = (meeting: number, reason: string, message: string, fix: string | null = null): FailedCall => ({
     meeting,
     ref: formatMeetingReference({ type: "meeting", accountId, meetingId: meeting }),
@@ -201,9 +215,11 @@ export const transcribeCalls = async (
   // A call with no recording costs one read of the portal, so it does not count against the limit.
   let tried = 0
   for (const [index, call] of pending.entries()) {
-    if (tried >= options.limit || options.signal?.aborted) {
-      report.remaining = pending.length - index
-      report.stopped = tried < options.limit
+    const spent = tried >= options.limit
+    // The deadline cuts a call it catches halfway and the whole answer with it, so a call that would not end in time
+    // is not started.
+    if (spent || options.signal?.aborted || options.budget?.take()) {
+      stopAt(index, !spent)
       break
     }
     const step = `${tried + 1}/${Math.min(pending.length, options.limit)} meeting ${call.id}`
@@ -227,14 +243,14 @@ export const transcribeCalls = async (
         await keepAttachment(store, call.id, attachmentOf(path, found.bytes.byteLength, found.record), now)
       }
       report.transcribed++
+      run.transcribed.push(call.id)
       report.audio_ms += durationMsOf(channels)
       options.progress?.(`${step} transcribed`)
     } catch (error) {
       // The run's deadline stops a download or a recognition halfway, whatever error that throws; the calls finished
       // so far are the answer, not a failure.
       if (options.signal?.aborted) {
-        report.remaining = pending.length - index
-        report.stopped = true
+        stopAt(index)
         break
       }
       if (isCliError(error) && error.code === "cancelled") throw error
@@ -246,14 +262,13 @@ export const transcribeCalls = async (
       options.progress?.(`${step} failed: ${reason}`)
       // The same cause would refuse every call after it.
       if (known?.stopsRun) {
-        report.remaining = pending.length - index - 1
-        report.stopped = true
+        stopAt(index + 1)
         options.progress?.(`stopped: ${message}`)
         break
       }
     }
   }
-  return report
+  return run
 }
 
 /** Names the kept file as the call's attachment, so `meetings show` gives its `local_path`. */

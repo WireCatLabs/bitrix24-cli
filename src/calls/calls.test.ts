@@ -441,7 +441,7 @@ describe("meetings transcribe", () => {
     mixDown: () => pcm,
     recognizeLocalPieces: async () => [{ start: 0.2, end: 1.5, text: "Добрый день, это Ольга" }],
   }
-  const transcribe = async (portal: ReturnType<typeof portalWith>, more: string[] = [], engine = speech) => {
+  const transcribe = async (portal: ReturnType<typeof portalWith>, more: string[] = [], engine: object = speech) => {
     const { run } = await import("../program.js")
     const out: string[] = []
     const err: string[] = []
@@ -783,6 +783,38 @@ describe("meetings transcribe", () => {
     expect(report.failed.map(({ reason }) => reason).sort()).toEqual(["bitrix.download-refused", "recording.too-long"])
     expect(ran.out + ran.err).not.toContain("faketoken0")
   })
+
+  it("answers with the calls it finished when the time limit cuts a call, and names the rest to run", async () => {
+    const portal = portalWith(
+      [1, 2, 3].map((id) => row(id, { CALL_RECORD_URL: LINK, CALL_START_DATE: `2026-11-1${id}T10:00:00+03:00` })),
+      { "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } } },
+    )
+    await b24(["work", "meetings", "sync", "--json"], { portal })
+    let heard = 0
+    const slow = {
+      ...speech,
+      recognizeLocalPieces: (_model: string, _audio: unknown, { signal }: { signal?: AbortSignal } = {}) =>
+        heard++ === 0
+          ? Promise.resolve([{ start: 0.2, end: 1.5, text: "Добрый день, это Ольга" }])
+          : new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason))),
+    }
+    const ran = await transcribe(portal, ["--replace", "--max-meetings", "5", "--timeout", "9s"], slow)
+    expect(ran.code, ran.err).toBe(0)
+    const answer = JSON.parse(ran.out)
+    expect(answer.item).toMatchObject({ transcribed: 1, stopped: true, remaining: 2 })
+    expect(answer.meta.complete).toBe(false)
+    const ids = (await b24(["work", "meetings", "list", "--json"], { portal })).out
+    const [done, ...left] = (JSON.parse(ids).items as { id: number; started_at: string }[])
+      .sort((a, b) => b.started_at.localeCompare(a.started_at))
+      .map(({ id }) => id)
+    const transcript = await b24(["work", "meetings", "transcript", String(done), "--json"], { portal })
+    expect(transcript.out).toContain("Добрый день, это Ольга")
+    expect(answer.next[0]).toMatchObject({
+      step: "transcribe.continue",
+      line: `b24 work meetings transcribe "${left.map((id) => `id:${id}`).join(" OR ")}" --replace --max-meetings 5 --timeout 9s`,
+      why: expect.stringContaining(`meeting ${done}`),
+    })
+  }, 30_000)
 
   it("names the step when the speech model is unknown or not downloaded", async () => {
     const portal = portalWith([])

@@ -108,9 +108,9 @@ const withExample = (leaf: Command) => {
   else change(leaf)
 }
 
-const goOn = (command: string, step: string, why: string, safe: boolean) => ({
+const goOn = (command: string, step: string, why: string, safe: boolean, args: Record<string, unknown> = {}) => ({
   meta: { complete: false },
-  next: [{ kind: "command" as const, step, command, args: {}, why, safe_to_auto_execute: safe }],
+  next: [{ kind: "command" as const, step, command, args, why, safe_to_auto_execute: safe }],
 })
 
 /** cli-core's reads answer `{ items, page, limit, hasMore, meta? }` or one value; b24 prints both in its envelope. */
@@ -207,16 +207,11 @@ export const meetingsMount = () => {
             recordings: () => need().recordings(),
             signal: () => (action ? environmentOf(action).signal : undefined),
             progress: (line) => (action ? environmentOf(action).streams?.diagnostic(line) : undefined),
-            write: (report, command) => {
-              const resume = report.stopped
-                ? goOn(
-                    "meetings transcribe",
-                    "transcribe.continue",
-                    `${report.remaining} calls still have no transcript`,
-                    false,
-                  )
+            write: (report, command, resume) => {
+              const next = resume
+                ? goOn("meetings transcribe", "transcribe.continue", resume.why, false, resume.args)
                 : {}
-              answers.push(() => renderAnswer(command, outputFor(command), itemOf(report, resume)))
+              answers.push(() => renderAnswer(command, outputFor(command), itemOf(report, next)))
             },
           }),
         )
