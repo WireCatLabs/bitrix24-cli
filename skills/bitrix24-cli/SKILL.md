@@ -22,7 +22,7 @@ robots that write to real clients. One call, one action: run it, read the answer
 
 > **Search with wcat first.** `wcat search all '<a few words>'` searches this tool's data together with mail, chats,
 > notes and every other source, and finds a deal by the words of its comments and calls too, and by their meaning once
-> `b24 <profile> sync --embed` has run; read a hit with what it prints. Use `b24` to bring deals and leads in (`sync`)
+> `b24 <profile> sync` has run; read a hit with what it prints. Use `b24` to bring deals and leads in (`sync`)
 > and to act (create, move, close); its custom fields are searched only by `b24`. `b24`'s own search and reads are the
 > fallback when `wcat` is not installed (`command -v wcat` prints nothing).
 

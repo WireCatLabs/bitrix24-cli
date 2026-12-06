@@ -247,8 +247,9 @@ describe("sync scope", () => {
       .run(UNASSIGNED, JSON.stringify(["bot"]))
     database.close()
     const ran = await b24(["work", "sync", "--json"], { portal: crm })
-    const answer = ran.json() as { item: Record<string, unknown>; next?: unknown }
-    expect(answer.next).toBeUndefined()
+    const answer = ran.json() as { item: Record<string, unknown>; next?: { step: string }[] }
+    // The only step is the meaning model this machine lacks: no sync retry.
+    expect(answer.next?.map(({ step }) => step)).toEqual(["models.download"])
     expect(String(answer.item.hint)).toContain(`b24 work config set ${UNASSIGNED}`)
     expect(await titles()).toEqual([])
   })
