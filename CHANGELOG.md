@@ -2,6 +2,15 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.36.7 — 06.12.2026
+
+### Fixed
+
+- **Every `sync` indexes the copied activities for search by meaning, until its time limit.** `--embed` is no longer
+  needed and stays accepted. Without the meaning model the sync still saves what it read and answers complete, and
+  names `b24 <profile> models download <model>` in `missing` and `next`. Built on @wirecat/cli-core 3.15.5 (was
+  3.14.4).
+
 ## 0.36.6 — 06.12.2026
 
 ### Fixed
