@@ -7,7 +7,7 @@ settings:
 overrides:
   katex: ^0.18.2
   markdownlint>re2js: 2.8.7
-  '@wirecat/cli-core': 3.14.4-dev
+  '@wirecat/cli-core': 3.15.5-dev
 
 importers:
 
@@ -17,8 +17,8 @@ importers:
         specifier: 3.2.8
         version: 3.2.8(commander@15.0.0)(esbuild@0.28.2)(rolldown@1.2.16)(typescript@7.0.2)(vitest@5.0.5)
       '@wirecat/cli-core':
-        specifier: 3.14.4-dev
-        version: 3.14.4-dev(@modelcontextprotocol/server@2.4.0)(@wirecat/cli-base@3.2.8(commander@15.0.0)(esbuild@0.28.2)(rolldown@1.2.16)(typescript@7.0.2)(vitest@5.0.5))(commander@15.0.0)(liquidjs@10.30.0)(typescript@7.0.2)
+        specifier: 3.15.5-dev
+        version: 3.15.5-dev(@modelcontextprotocol/server@2.4.0)(@wirecat/cli-base@3.2.8(commander@15.0.0)(esbuild@0.28.2)(rolldown@1.2.16)(typescript@7.0.2)(vitest@5.0.5))(commander@15.0.0)(liquidjs@10.30.0)(typescript@7.0.2)
       commander:
         specifier: 15.0.0
         version: 15.0.0
@@ -1114,8 +1114,8 @@ packages:
   '@wirecat/cli-core-sqlite@1.2.0':
     resolution: {integrity: sha512-Xu8eeuvgjNMsGiJz5V29jmuMkxrEYZQ5gQnf8lHSnqrf/wHSGEhskPSrvT9J293orUM1YSqMsDo56CwYLN0xJg==}
 
-  '@wirecat/cli-core@3.14.4-dev':
-    resolution: {integrity: sha512-x751BXrejCk9Rbi0mFL9lajpE85309OaL+RxnMWM/DvLEGf+RDEF7EIaoeu6M7XddXGCQdfo/+ZfPHfRjqO+Tw==}
+  '@wirecat/cli-core@3.15.5-dev':
+    resolution: {integrity: sha512-MBCDWjr5n4zS406RBykvpdWXp31hJn4Y43ILBVfDt4IxSzZqjii5eptsUzEC+XsREGojxpgTsQQGSDMV+M0L4Q==}
     engines: {node: ^22.16.0 || >=24}
     hasBin: true
     peerDependencies:
@@ -2961,7 +2961,7 @@ snapshots:
       '@wirecat/cli-core-sqlite-linux-x64-musl': 1.2.0
       '@wirecat/cli-core-sqlite-win32-x64': 1.2.0
 
-  '@wirecat/cli-core@3.14.4-dev(@modelcontextprotocol/server@2.4.0)(@wirecat/cli-base@3.2.8(commander@15.0.0)(esbuild@0.28.2)(rolldown@1.2.16)(typescript@7.0.2)(vitest@5.0.5))(commander@15.0.0)(liquidjs@10.30.0)(typescript@7.0.2)':
+  '@wirecat/cli-core@3.15.5-dev(@modelcontextprotocol/server@2.4.0)(@wirecat/cli-base@3.2.8(commander@15.0.0)(esbuild@0.28.2)(rolldown@1.2.16)(typescript@7.0.2)(vitest@5.0.5))(commander@15.0.0)(liquidjs@10.30.0)(typescript@7.0.2)':
     dependencies:
       '@bomb.sh/tab': 0.0.22(commander@15.0.0)
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@7.0.2))
