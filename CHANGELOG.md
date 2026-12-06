@@ -10,6 +10,12 @@ Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest firs
   needed and stays accepted. Without the meaning model the sync still saves what it read and answers complete, and
   names `b24 <profile> models download <model>` in `missing` and `next`. Built on @wirecat/cli-core 3.15.5 (was
   3.14.4).
+- **A call transcript names the employee and the client by channel, not by who spoke first.** The employee is on the
+  first channel of a stereo recording and the client on the second, on incoming and outgoing calls. Before, whoever
+  spoke first was taken as the one who answered. On outgoing calls that swapped the names when the employee spoke
+  first or the callee's voice menu did, and a recording that started mid-call or with a voice menu kept "Channel 1"
+  and "Channel 2". Measured on 24 calls of one portal: 6 had wrong or no names, now all 24 match. Transcripts made
+  before keep their names until `meetings transcribe --replace`.
 
 ## 0.36.6 — 06.12.2026
 
