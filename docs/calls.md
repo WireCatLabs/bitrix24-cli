@@ -154,6 +154,9 @@ b24 work meetings transcribe         # calls of five seconds or more with no tex
 b24 work meetings transcript 12      # one call's text
 ```
 
+In a terminal a run has 15 minutes unless you give `--timeout`; an agent's run over MCP has 45 seconds. Near that limit it stops on its own and keeps every transcript it
+finished. Its answer names the calls it finished and the command that transcribes the rest.
+
 A recording kept by `download_recordings` is read from this computer. Any other is downloaded for the
 transcription, and kept only when `download_recordings` is on. Bitrix24 does not say which side of a stereo
 recording is the employee, and it is not always the same channel. So each call is read on its own, as a guess:
