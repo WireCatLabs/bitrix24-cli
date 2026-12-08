@@ -5,7 +5,7 @@ import {
   type AccountKey,
   addMeetingCommands,
   environmentOf,
-  fetchesOnly,
+  fileOptionOf,
   fromFile,
   hasSharedContract,
   inCommandRun,
@@ -19,7 +19,6 @@ import {
   outputFor,
   overrideSharedContract,
   pagingOf,
-  readsOverMcp,
   renderAnswer,
   runBudgetOf,
   snakeKeys,
@@ -250,7 +249,8 @@ export const meetingsMount = () => {
           import("../crm/source.js"),
           import("../crm/own-memory.js"),
         ])
-      const reads = metaOf(at).effects?.local === "read" || (readsOverMcp(at) && !fetchesOnly(at))
+      // A command whose only write is a file (`meetings export --output`) leaves the store as it was.
+      const reads = metaOf(at).effects?.local === "read" || fileOptionOf(at) !== undefined
       const { store, account } = await openCrmStore({
         app: IDENTITY,
         env,

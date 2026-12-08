@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**248 ✅ · 91 ⛔ · 0 ❌** — 114 commands, 225 options.
+**250 ✅ · 89 ⛔ · 0 ❌** — 114 commands, 225 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -223,8 +223,8 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `meetings sync` | `--rescan` | ✅ |  |
 | `meetings sync` | `--query` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
 | `meetings sync` | `--meeting` | ✅ |  |
-| `meetings repair` |  | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
-| `meetings repair` | `--yes` | ⛔ | cli-core's addMeetingCommands; its meetings/cli tests drive every option, and src/calls/calls.test.ts runs sync, list, show, transcript and people on b24's calls |
+| `meetings repair` |  | ✅ |  |
+| `meetings repair` | `--yes` | ✅ |  |
 | `meetings transcribe` |  | ✅ |  |
 | `meetings transcribe` | `--replace` | ✅ |  |
 | `meetings transcribe` | `--max-meetings` | ✅ |  |

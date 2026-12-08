@@ -25,13 +25,13 @@ shows which keys a command checks.
 | Level | What happens |
 |---|---|
 | `deny` | The command is refused, a read too. |
-| `readonly` | Reads work. A write is refused. |
+| `readonly` | Reads work, and so does what changes only this computer: a sync, a file download, an export, tags, a transcription. A change on the portal is refused, and so is a command that replaces or deletes your local data. |
 | `ask` | A write asks first at a terminal. Without one it is refused unless `--yes` is given. **Over MCP it runs.** |
 | `allow` | The command runs without a question. |
 
 ```sh
 b24 work config set permissions.deals.move readonly   # no deal moves through b24 on this profile
-b24 work config set permissions.deals readonly        # every deal command reads, none writes
+b24 work config set permissions.deals readonly        # every deal command reads, none changes the portal
 b24 work config show                                  # each key with its level and where it came from
 ```
 
