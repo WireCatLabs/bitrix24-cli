@@ -125,6 +125,25 @@ describe("activities create comment", () => {
     expect(portal.writes()).toBe(before)
   })
 
+  it("adds a comment to a lead the copy does not keep by lead:crm:<id>, read on the portal first", async () => {
+    const { portal } = await synced()
+    expect((await b24(["config", "set", ACTIVITIES, "on"], { portal })).code).toBe(0)
+    const lead = portal.put("lead", { title: "Example lead made after the sync", stageId: "NEW" })
+    const ran = await b24(comment([`lead:crm:${lead}`]), { portal })
+    expect(ran.code).toBe(0)
+    expect(item(ran)).toMatchObject({ stored: false, activity: { on: [{ kind: "lead", external_id: String(lead) }] } })
+    expect(sent(portal, "crm.lead.get").at(-1)?.body).toMatchObject({ id: lead })
+    expect(sent(portal, "crm.timeline.comment.add").map((one) => one.body)).toEqual([
+      { fields: { ENTITY_ID: lead, ENTITY_TYPE: "lead", COMMENT: TEXT } },
+    ])
+    const before = portal.writes()
+    const missing = await b24(comment(["lead:crm:9999"]), { portal })
+    expect(error(missing)).toMatchObject({ code: "not_found", message: "Bitrix24 has no lead 9999" })
+    const unkept = await b24(comment(["lead:999999"]), { portal })
+    expect(error(unkept)).toMatchObject({ code: "not_found", message: expect.stringContaining("lead:crm:<id>") })
+    expect(portal.writes()).toBe(before)
+  })
+
   it("a comment made but not read back says so and is journaled as sent", async () => {
     const portal = seededCrm()
     portal.answer("crm.timeline.comment.get", { status: 500, body: { error: "INTERNAL_SERVER_ERROR" } })

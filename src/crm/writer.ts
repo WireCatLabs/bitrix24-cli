@@ -197,14 +197,26 @@ export const bitrixCrmWriter = (portal: () => BitrixTransport, source: BitrixCrm
       { operation_id: options.operationId, external_id: `comment:${created}`, sent: true },
     )
 
+  const held = async ({ kind, externalId }: CrmActivityDraft["on"][number]) => {
+    if (kind === "person" || kind === "organization") return Boolean(await source.get?.(kind, externalId))
+    try {
+      await source.item(kind, externalId)
+      return true
+    } catch (error) {
+      if (isCliError(error) && error.code === "not_found") return false
+      throw error
+    }
+  }
+
   /**
    * A bind checks no record exists, and one the employee may not make answers `false` with HTTP 200 (apidocs
-   * crm.timeline.bindings.bind): a contact or a company is read first, so a wrong id leaves no comment half made.
+   * crm.timeline.bindings.bind): every record is read first, so a wrong id leaves no comment half made. A deal or
+   * lead named by the portal's id (`lead:crm:<id>`) may be one the copy does not keep.
    */
   const createComment = async (draft: CrmActivityDraft, options: CrmWriteOptions): Promise<CrmActivity> => {
     const { on, fields } = commentTargets(draft)
     for (const one of on)
-      if ((one.kind === "person" || one.kind === "organization") && !(await source.get?.(one.kind, one.externalId)))
+      if (!(await held(one)))
         throw new CliError("not_found", `Bitrix24 has no ${one.kind} ${one.externalId}`, {
           param: "--subject",
           sent: false,
