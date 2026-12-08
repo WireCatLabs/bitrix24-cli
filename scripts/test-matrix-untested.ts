@@ -161,8 +161,6 @@ export const UNTESTED: { command: string; option?: string; reason: string }[] = 
   { command: "meetings people", option: "--max-read-bytes", reason: SHARED_MEETINGS },
   { command: "meetings people", option: "--cursor", reason: SHARED_MEETINGS },
   { command: "meetings sync", option: "--lookback-days", reason: SHARED_MEETINGS },
-  { command: "meetings repair", reason: SHARED_MEETINGS },
-  { command: "meetings repair", option: "--yes", reason: SHARED_MEETINGS },
   {
     command: "meetings transcribe",
     option: "--model",

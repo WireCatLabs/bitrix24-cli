@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { mcpOverStdio } from "@wirecat/cli-core/testing"
 import { beforeEach, describe, expect, it } from "vitest"
+import { run } from "../program.js"
 import { openB24Store } from "../store.js"
 import { seededCrm } from "../testing/fake-crm.js"
 import type { PortalCall, Reply } from "../testing/fake-portal.js"
 import { ok } from "../testing/fake-portal.js"
-import { b24 } from "../testing/harness.js"
+import { b24, signedIn } from "../testing/harness.js"
 
 const HOST = "example.bitrix24.test"
 const LINK = `https://${HOST}/rest/download.json?auth=fakeauth0&token=faketoken0`
@@ -462,6 +464,71 @@ describe("permissions", () => {
     const portal = portalWith([row(1)])
     expect((await b24(["work", "meetings", "sync", "--json"], { portal })).code).toBe(5)
     expect(statistic(portal)).toHaveLength(0)
+  })
+
+  it("hold sync's own calls step to the MCP server's --permission, so meetings=deny copies no call", async () => {
+    const portal = portalWith([row(1)])
+    const serve = (...levels: string[]) =>
+      mcpOverStdio((streams) =>
+        run(["work", "mcp", "serve", ...levels], {
+          tty: false,
+          keyring: signedIn(),
+          fetch: portal.fetch,
+          sleep: async () => {},
+          ...streams,
+        } as Parameters<typeof run>[1]),
+      )
+    const denied = await serve("--permission", "meetings=deny")
+    try {
+      const synced = await denied.call("b24_read", { command: "sync" })
+      expect(synced.isError, JSON.stringify(synced.body)).toBe(false)
+    } finally {
+      expect(await denied.close()).toBe(0)
+    }
+    expect(statistic(portal)).toHaveLength(0)
+    const allowed = await serve()
+    try {
+      expect((await allowed.call("b24_read", { command: "sync" })).isError).toBe(false)
+    } finally {
+      expect(await allowed.close()).toBe(0)
+    }
+    expect(statistic(portal).length).toBeGreaterThan(0)
+  })
+
+  it("under readonly agree in the terminal and over MCP: a local change runs through b24_read, a portal change is refused", async () => {
+    for (const key of ["meetings", "deals"])
+      expect((await b24(["work", "config", "set", `permissions.${key}`, "readonly"])).code).toBe(0)
+    const portal = portalWith([row(1)])
+    const synced = await b24(["work", "meetings", "sync", "--json"], { portal })
+    expect(synced.code, synced.err).toBe(0)
+    const repaired = await b24(["work", "meetings", "repair", "--yes", "--json"], { portal })
+    expect(repaired.code, repaired.err).toBe(0)
+    const moved = await b24(["work", "deals", "move", "deal:1", "WON", "--json"], { portal })
+    expect(moved.code).toBe(5)
+    const before = portal.calls.length
+    const mcp = await mcpOverStdio((streams) =>
+      run(["work", "mcp", "serve"], {
+        tty: false,
+        keyring: signedIn(),
+        fetch: portal.fetch,
+        sleep: async () => {},
+        ...streams,
+      } as Parameters<typeof run>[1]),
+    )
+    try {
+      const read = await mcp.call("b24_read", { command: "meetings repair", arguments: { yes: true } })
+      expect(read.isError, JSON.stringify(read.body)).toBe(false)
+      const write = await mcp.call("b24_write", { command: "meetings repair", arguments: { yes: true } })
+      expect(JSON.stringify(write.body)).toContain("b24_read")
+      const move = await mcp.call("b24_write", { command: "deals move", arguments: { deal: "deal:1", stage: "WON" } })
+      expect(move.isError).toBe(true)
+      expect(JSON.stringify(move.body)).toContain("permission_error")
+    } finally {
+      expect(await mcp.close()).toBe(0)
+    }
+    expect(
+      portal.calls.slice(before).filter(({ method }) => method.startsWith("crm.") && /update|move/.test(method)),
+    ).toEqual([])
   })
 })
 

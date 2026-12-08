@@ -1,5 +1,5 @@
 import { describeProgram } from "@wirecat/cli-base/commands"
-import { changesAuthorityAt, readsOverMcpAt } from "@wirecat/cli-core"
+import { changesAuthorityAt, readsOverMcpAt, staysLocalAt } from "@wirecat/cli-core"
 import { toolsFromCommands } from "@wirecat/cli-core/mcp"
 import { mcpOverStdio, ownCatalogue } from "@wirecat/cli-core/testing"
 import { expect, it } from "vitest"
@@ -48,6 +48,7 @@ it("pins b24's own commands an agent can find, and offers schedule run but never
     exclude: [["mcp"]],
     authority,
     fetchOnly: readsOverMcpAt(program),
+    fetches: staysLocalAt(program),
     permissions,
   }
   await expect(`${JSON.stringify(ownCatalogue(program, options), null, 2)}\n`).toMatchFileSnapshot(

@@ -40,8 +40,11 @@ names its profile, and the agent asks you if you did not say which.
 The server has three tools:
 
 - `b24_tools_search` finds a command by words, with its arguments and the shape of its answer.
-- `b24_read` runs a command that only reads: `{ "command": "deals list", "arguments": { "query": "status:open" } }`.
-- `b24_write` runs a command that writes: `{ "command": "deals move", "arguments": { "deal": "deal:12", ... } }`.
+- `b24_read` runs a command that changes nothing on the portal: `{ "command": "deals list", "arguments": { "query":
+  "status:open" } }`. That covers what changes only this computer too: a sync, `files download`, `meetings export`,
+  tags, a transcription.
+- `b24_write` runs a command that changes the portal: `{ "command": "deals move", "arguments": { "deal": "deal:12",
+  ... } }`. It refuses a command `b24_read` runs and names `b24_read`.
 
 A command is named as on the command line, without the profile, and checks the same permission key. These are never
 offered over MCP: `api call`, `session start` and `session end`. The agent asks you to run them in a terminal. Of
@@ -65,7 +68,9 @@ Choose one before you add the server:
 - Set `readonly` or `deny` for each write the agent must not make:
   `b24 work config set permissions.deals.move readonly`. The full list is in
   [Permissions](permissions.md#agents-and-mcp).
-- Or turn on approval for the `b24_write` tool in your agent's client, so the client asks you before each write.
+- Or turn on approval for the `b24_write` tool in your agent's client, so the client asks you before each change on
+  the portal. What changes only this computer (a sync, downloads, tags) goes through `b24_read`, which the client
+  does not stop.
 
 To make one server stricter than the profile, give it its own levels. They never loosen the profile:
 
