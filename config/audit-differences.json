@@ -11,7 +11,7 @@
     "group": "shared-roots",
     "rule": "same-path-contract",
     "target": "b24+drive+tg+wa+zm mcp add: summary",
-    "expected": "b24: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", drive: \"add this profile's local MCP server to Codex or Claude Code\", tg: \"add this profile's local MCP server to Codex or Claude Code\", wa: \"add this profile's local MCP server to Codex or Claude Code\", zm: \"add this profile's local MCP server to Codex or Claude Code\"",
+    "expected": "b24: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", drive: \"add this profile's local MCP server to Codex or Claude Code\", tg: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", wa: \"add this profile's local MCP server to Codex or Claude Code\", zm: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\"",
     "reason": "cli-core 3.17.0 adds Hermes Agent to mcp add (WireCatLabs/cli-core#3833); the other CLIs on npm still word it without Hermes until they adopt 3.17. Remove once they publish on it",
     "review_after": "2026-12-22"
   }
