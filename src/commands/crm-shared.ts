@@ -108,7 +108,7 @@ export const crmSharedCommands = (): Command[] => {
     app: IDENTITY,
     open: openProfile,
     writes: BITRIX_WRITES,
-    live: ["person", "organization", "user"],
+    live: ["person", "organization", "user", "phone"],
     files: true,
     account: B24_ACCOUNT,
   })

@@ -985,6 +985,26 @@ b24 users show <user>
 
 **Example:** `b24 work users show 7`
 
+## `b24 records`
+
+the CRM's leads, contacts and companies of every kind at once, read live
+
+### `b24 records by-phone`
+
+the leads, contacts and companies the CRM holds under one phone number, with each one's status and when it was made; no names, phones or e-mails
+
+```sh
+b24 records by-phone [options]
+```
+
+| Option | What it does |
+|---|---|
+| `--phone-file <path>` | a file holding the phone number; - reads stdin, so the number is not on the command line. |
+
+**Returns:** crm candidate — kind, id, status, created_at, created_at_local; every field: b24 commands info records by-phone
+
+**Example:** `b24 work records by-phone --phone-file - --json`
+
 ## `b24 activities`
 
 comments and tasks written to the CRM's deals, leads, contacts and companies

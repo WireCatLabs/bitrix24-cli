@@ -2,6 +2,7 @@ import { CliError, isCliError } from "@wirecat/cli-base"
 import {
   type AccountKey,
   e164Of,
+  type MeetingCrmRecord,
   type MeetingFinds,
   type MeetingSave,
   type MeetingSource,
@@ -83,6 +84,67 @@ const clock = (ms: number) => {
 
 const WORDS = { answered: "answered", no_answer: "not answered", busy: "busy", failed: "failed" } as const
 
+/** `CRM_ENTITY_TYPE` as cli-core's kinds; a company is no record a note goes on yet. */
+const BOUND_KINDS: Record<string, MeetingCrmRecord["kind"]> = { LEAD: "lead", DEAL: "deal", CONTACT: "person" }
+/** `OWNER_TYPE_ID` of an activity (apidocs crm.enum.ownertype): 1 lead, 2 deal, 3 contact. */
+const OWNER_KINDS: Record<string, MeetingCrmRecord["kind"]> = { "1": "lead", "2": "deal", "3": "person" }
+
+/**
+ * The record the portal bound the call to; null when it bound none, so a binding removed on the portal clears it, and
+ * undefined while the call's activity may still name one (`activityOwner`).
+ */
+const boundRecord = (record: CallRecord): MeetingCrmRecord | null | undefined => {
+  const kind = BOUND_KINDS[text(record.CRM_ENTITY_TYPE) ?? ""]
+  const externalId = text(record.CRM_ENTITY_ID)
+  if (kind && externalId && externalId !== "0") return { kind, externalId }
+  return activityOf(record) ? undefined : null
+}
+
+const activityOf = (record: CallRecord) => {
+  const activity = text(record.CRM_ACTIVITY_ID)
+  return activity && activity !== "0" ? activity : null
+}
+
+/**
+ * The portal writes `CALL_START_DATE` in its own zone, with the offset: an `Etc/GMT` zone of whole hours is the
+ * portal's for cli-core, which writes a note's time in it. A half-hour offset has no such zone and is left out.
+ */
+const zoneOf = (start: string): string | null => {
+  const [, sign, hours, minutes] = /([+-])(\d{2}):?(\d{2})$/.exec(start) ?? []
+  if (!sign || minutes !== "00") return null
+  const whole = Number(hours)
+  // Etc/GMT names count the other way round: UTC+3 is Etc/GMT-3.
+  return whole === 0 ? "UTC" : `Etc/GMT${sign === "+" ? "-" : "+"}${whole}`
+}
+
+/**
+ * The record of the call's CRM activity, when the portal bound the call itself to none: the activity is what the
+ * portal made of the call in the CRM. Read once a call per sync, so the overlap reads it again; a portal that refuses it leaves the call unbound.
+ */
+const activityOwner = async (
+  caller: BitrixCaller,
+  activity: string,
+  read: Map<string, Promise<MeetingCrmRecord | null | undefined>>,
+): Promise<MeetingCrmRecord | null | undefined> => {
+  let found = read.get(activity)
+  if (!found) {
+    found = caller.call("crm.activity.get", { id: Number(activity) }).then(
+      ({ result }) => {
+        const owner = result as { OWNER_TYPE_ID?: unknown; OWNER_ID?: unknown } | null
+        const kind = OWNER_KINDS[text(owner?.OWNER_TYPE_ID) ?? ""]
+        const externalId = text(owner?.OWNER_ID)
+        return kind && externalId && externalId !== "0" ? { kind, externalId } : null
+      },
+      (error: unknown) => {
+        if (isCliError(error) && error.code !== "cancelled") return undefined
+        throw error
+      },
+    )
+    read.set(activity, found)
+  }
+  return found
+}
+
 export const outcomeOf = (record: CallRecord) => OUTCOMES[text(record.CALL_FAILED_CODE) ?? ""] ?? "failed"
 
 const meetingOf = (record: CallRecord, regions: readonly string[]): SourceMeeting => {
@@ -99,10 +161,14 @@ const meetingOf = (record: CallRecord, regions: readonly string[]): SourceMeetin
     talkMs === null
       ? `${WORDS[outcome]}${reason && outcome === "failed" ? ` (${reason})` : ""}`
       : `answered, talk ${clock(talkMs)}`
+  const zone = zoneOf(record.CALL_START_DATE)
+  const bound = boundRecord(record)
   return {
     series: null,
     // The columns cli-core shows on every phone line's call: memo context and Desktop read them, not the metadata.
     call: { direction: incoming ? "in" : "out", clientPhone: client },
+    ...(bound === undefined ? {} : { crmRecord: bound }),
+    ...(zone ? { timezone: zone } : {}),
     description: `${head}: ${end}.`,
     occurrence: {
       id: record.CALL_ID,
@@ -281,6 +347,14 @@ export const callSource = (options: CallSourceOptions): MeetingSource => {
   }
   const peopleOf = async (record: CallRecord) =>
     participantsOf(record, options.phoneRegions, options.manager, await named([record]))
+  const owners = new Map<string, Promise<MeetingCrmRecord | null | undefined>>()
+  const bound = async (record: CallRecord): Promise<SourceMeeting> => {
+    const meeting = meetingOf(record, options.phoneRegions)
+    const activity = activityOf(record)
+    if (meeting.crmRecord !== undefined || !activity) return meeting
+    const owner = await activityOwner(options.portal(), activity, owners)
+    return owner === undefined ? meeting : { ...meeting, crmRecord: owner }
+  }
   return {
     provider: options.account.provider,
     name: "Bitrix24 telephony",
@@ -291,7 +365,7 @@ export const callSource = (options: CallSourceOptions): MeetingSource => {
       const meetings = new Map<string, SourceMeeting>()
       for await (const record of callRecords(options.portal(), { since: Date.parse(since), users })) {
         seen.set(record.CALL_ID, record)
-        meetings.set(record.CALL_ID, meetingOf(record, options.phoneRegions))
+        meetings.set(record.CALL_ID, await bound(record))
       }
       return [...meetings.values()]
     },
@@ -334,7 +408,7 @@ export const callSource = (options: CallSourceOptions): MeetingSource => {
       const record = await callRecord(options.portal(), id)
       if (!record || Number.isNaN(Date.parse(record.CALL_START_DATE))) return null
       seen.set(record.CALL_ID, record)
-      return { meeting: meetingOf(record, options.phoneRegions), participants: await peopleOf(record) }
+      return { meeting: await bound(record), participants: await peopleOf(record) }
     },
     participants: async (id) => {
       const record = seen.get(id)

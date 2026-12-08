@@ -1,6 +1,7 @@
 import { CliError, isCliError } from "@wirecat/cli-base"
 import {
   type CrmCallContext,
+  type CrmCandidate,
   type CrmChanges,
   type CrmCondition,
   type CrmField,
@@ -32,9 +33,19 @@ import { bitrixPipelines } from "./pipelines.js"
 import { rest3Rows } from "./rows.js"
 import { readStageHistory } from "./stage-history.js"
 import { activeEmployees, portalDepartments, portalUsers } from "./user.js"
-import { customFields, numericId, portalTime, type Raw } from "./values.js"
+import { customFields, numericId, outcomeOf, portalTime, type Raw } from "./values.js"
 
-const { crmValuesOf, fieldOf, id, isRaw, text } = crmValues
+const { crmValuesOf, epoch, fieldOf, id, isRaw, text } = crmValues
+
+/** `crm.duplicate.findbycomm`'s answer keys (apidocs), in the order core lists candidates. */
+const FOUND_KINDS = [
+  ["LEAD", "lead"],
+  ["CONTACT", "person"],
+  ["COMPANY", "organization"],
+] as const
+
+/** A lead's semantics: success is a lead turned into a contact or deal, failure one the portal junked. */
+const LEAD_STATUS = { open: "open", won: "converted", lost: "junk" } as const
 
 /**
  * Re-read before the last cursor: rows the portal saved while the round ran, and this computer's clock running ahead
@@ -557,5 +568,38 @@ export const bitrixCrmSource = (
       return users
     },
     departments: (context) => portalDepartments(metered(context)),
+    async findByPhone(phone, context) {
+      const caller = metered(context)
+      // Without entity_type it looks among leads, contacts and companies at once (apidocs crm.duplicate.findbycomm).
+      const answer = await caller.call("crm.duplicate.findbycomm", { type: "PHONE", values: [phone] })
+      const found = (answer.result && !Array.isArray(answer.result) ? answer.result : {}) as Record<string, unknown>
+      const candidates: CrmCandidate[] = []
+      for (const [key, kind] of FOUND_KINDS) {
+        const ids = Array.isArray(found[key]) ? (found[key] as unknown[]).map(Number).filter(Number.isSafeInteger) : []
+        if (!ids.length) continue
+        // One list a kind: its status and time, never a name or a phone.
+        const { items } = await rest3Rows(
+          caller,
+          `crm.${TYPES[kind].type}.list`,
+          {
+            select: ["id", "createdTime", ...(kind === "lead" ? ["stageSemanticId"] : [])],
+            filter: [["id", "in", ids]],
+            order: { id: "ASC" },
+          },
+          PAGE,
+        )
+        for (const raw of items) {
+          const externalId = id(raw.id)
+          if (externalId)
+            candidates.push({
+              kind,
+              externalId,
+              createdAt: epoch(raw.createdTime),
+              status: kind === "lead" ? LEAD_STATUS[outcomeOf(raw.stageSemanticId)] : null,
+            })
+        }
+      }
+      return candidates
+    },
   }
 }
