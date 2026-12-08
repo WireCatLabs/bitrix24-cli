@@ -632,6 +632,19 @@
     },
     {
       "path": [
+        "records",
+        "lookup"
+      ],
+      "summary": "the leads, contacts and companies the CRM holds under one phone number, with…",
+      "effects": {
+        "remote": "read",
+        "local": "read"
+      },
+      "permission": "records.lookup",
+      "entity": "crm_candidate"
+    },
+    {
+      "path": [
         "activities",
         "create"
       ],

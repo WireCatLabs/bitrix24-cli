@@ -133,6 +133,41 @@ describe("meetings sync imports the portal's calls", () => {
     expect(clients.map((one) => one?.length)).toEqual([1, 1])
   })
 
+  it("keeps the record the portal bound each call to, else its activity's, and the portal's zone", async () => {
+    const portal = portalWith(
+      [
+        row(1, { CRM_ENTITY_TYPE: "LEAD", CRM_ENTITY_ID: "31" }),
+        row(2, { CRM_ENTITY_TYPE: "", CRM_ENTITY_ID: "", CRM_ACTIVITY_ID: "501" }),
+        row(3, { CRM_ENTITY_TYPE: "", CRM_ENTITY_ID: "", CRM_ACTIVITY_ID: "0" }),
+        row(4, {
+          CRM_ENTITY_TYPE: "",
+          CRM_ENTITY_ID: "",
+          CRM_ACTIVITY_ID: "502",
+          CALL_START_DATE: "2026-11-10T10:00:00+05:30",
+        }),
+      ],
+      {
+        // apidocs crm.activity.get: the owner of the call's activity, OWNER_TYPE_ID 3 a contact.
+        "crm.activity.get": ({ body }) =>
+          body.id === 501
+            ? ok({ ID: "501", OWNER_TYPE_ID: "3", OWNER_ID: "100" })
+            : { status: 403, body: { error: "ACCESS_DENIED", error_description: "Access denied" } },
+      },
+    )
+    const ran = await b24(["work", "meetings", "sync", "--since-time", "2026-11-01T00:00:00Z", "--json"], { portal })
+    expect(ran.code, ran.err).toBe(0)
+    const store = await openB24Store(process.env)
+    const calls = await store.meetings.meetings({ accountId: 1 })
+    await store.close()
+    const byId = new Map(calls.map((one) => [one.externalId, one]))
+    expect(byId.get("externalCall.1")?.metadata?.crmRecord).toEqual({ kind: "lead", externalId: "31" })
+    expect(byId.get("externalCall.2")?.metadata?.crmRecord).toEqual({ kind: "person", externalId: "100" })
+    expect(byId.get("externalCall.3")?.metadata?.crmRecord).toBeNull()
+    expect(byId.get("externalCall.4")?.metadata?.crmRecord).toBeUndefined()
+    expect(byId.get("externalCall.1")?.timezone).toBe("Etc/GMT-3")
+    expect(byId.get("externalCall.4")?.timezone).toBeNull()
+  })
+
   it("says whose calls it read, and at none names the owner's command to widen it and --meeting", async () => {
     const portal = portalWith([row(1, { PORTAL_USER_ID: "9" })])
     const ran = await b24(["work", "meetings", "sync", "--json"], { portal })

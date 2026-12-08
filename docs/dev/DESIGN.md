@@ -276,7 +276,12 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
   as pbx and beeline-cli copy theirs: one call is one meeting of kind call, under the CRM's own account, so the
   employee is the CRM user's identity (`<portal>/user/<id>`) and the caller is `phone:<E.164>`, which cli-core joins
   to a contact's mobile. The portal's own link to a CRM record (`CRM_ENTITY_*`) is kept in the metadata, never a
-  join: cli-core has no rule for it.
+  join. Since 2026-12-08 it is also the call's `crmRecord` (cli-core #3840), where a recording rule writes its note;
+  a call the portal bound to nothing gets its CRM activity's owner (`crm.activity.get`, once a call per sync, the 3-hour overlap read again), and none
+  when the portal refuses that read. The call's zone is the offset of `CALL_START_DATE`, as `Etc/GMT-N`.
+- `records lookup --file -` answers the leads, contacts and companies under one number
+  (`crm.duplicate.findbycomm`, then one REST 3.0 list per kind for status and time only), for cli-core to choose the
+  record a note goes on. The choice is cli-core's, not b24's.
 - Only the calls of the users the CRM copy is for (`unassigned`, else the signed-in user); `scope: all` refuses.
 - A recording is downloaded only with `download_recordings` or `meetings transcribe`, from `CALL_RECORD_URL`, with no
   redirect. The link holds a token: never stored or printed. No `disk` scope. A portal with an outside telephony

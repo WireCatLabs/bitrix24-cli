@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync } from "node:fs"
+import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Readable } from "node:stream"
@@ -12,6 +12,8 @@ import { b24, signedIn, synced } from "./testing/harness.js"
 
 const PRODUCT = { ID: "11", NAME: "Chair", PRICE: "99.90", CURRENCY_ID: "EUR", ACTIVE: "Y", SECTION_ID: "2" }
 const USER = { ID: "7", NAME: "Anna", LAST_NAME: "Admin", EMAIL: "anna@example.test" }
+const PHONE_FILE = join(mkdtempSync(join(tmpdir(), "run-scope-phone-")), "phone")
+writeFileSync(PHONE_FILE, "+79000000001\n")
 
 const portal = () => {
   const crm = seededCrm({
@@ -22,6 +24,7 @@ const portal = () => {
     "crm.product.get": ok(PRODUCT),
     "crm.item.get": ok({ item: {} }),
     "voximplant.statistic.get": ok([]),
+    "crm.duplicate.findbycomm": ok({ LEAD: [104] }),
   })
   crm.putCommentFile("deal", 102, 900, { id: 901, name: "notes.txt", bytes: "Example notes" })
   return crm
@@ -81,6 +84,7 @@ describe("every remote command runs inside cli-core's run", () => {
       "activities create": ["work", "activities", "create", "comment", "--subject", REFS.deals, "--text", "Example"],
       "users list": ["work", "users", "list"],
       "users show": ["work", "users", "show", "7"],
+      "records lookup": ["work", "records", "lookup", "--file", PHONE_FILE],
       "api call": ["work", "api", "call", "crm.deal.update", "--body", '{"id":102,"fields":{"title":"Example"}}'],
       "meetings sync": ["work", "meetings", "sync"],
       "files list": ["work", "files", "list", "--deal", "1"],
