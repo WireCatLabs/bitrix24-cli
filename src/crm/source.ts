@@ -44,9 +44,6 @@ const FOUND_KINDS = [
   ["COMPANY", "organization"],
 ] as const
 
-/** A lead's semantics: success is a lead turned into a contact or deal, failure one the portal junked. */
-const LEAD_STATUS = { open: "open", won: "converted", lost: "junk" } as const
-
 /**
  * Re-read before the last cursor: rows the portal saved while the round ran, and this computer's clock running ahead
  * of the portal's. A row read twice is only saved twice.
@@ -568,37 +565,54 @@ export const bitrixCrmSource = (
       return users
     },
     departments: (context) => portalDepartments(metered(context)),
-    async findByPhone(phone, context) {
+    async findByPhone(phone, context, also?: { kind: "lead" | "deal" | "person"; externalId: string }) {
       const caller = metered(context)
       // Without entity_type it looks among leads, contacts and companies at once (apidocs crm.duplicate.findbycomm).
       const answer = await caller.call("crm.duplicate.findbycomm", { type: "PHONE", values: [phone] })
       const found = (answer.result && !Array.isArray(answer.result) ? answer.result : {}) as Record<string, unknown>
-      const candidates: CrmCandidate[] = []
-      for (const [key, kind] of FOUND_KINDS) {
-        const ids = Array.isArray(found[key]) ? (found[key] as unknown[]).map(Number).filter(Number.isSafeInteger) : []
-        if (!ids.length) continue
-        // One list a kind: its status and time, never a name or a phone.
+      // One list a kind: its status and time, never a name or a phone.
+      const read = async (kind: CrmCandidate["kind"], field: "id" | "leadId", ids: number[]) => {
+        if (!ids.length) return []
+        const staged = kind === "lead" || kind === "deal"
         const { items } = await rest3Rows(
           caller,
           `crm.${TYPES[kind].type}.list`,
           {
-            select: ["id", "createdTime", ...(kind === "lead" ? ["stageSemanticId"] : [])],
-            filter: [["id", "in", ids]],
+            select: ["id", "createdTime", ...(staged ? ["stageSemanticId"] : [])],
+            filter: [[field, "in", ids]],
             order: { id: "ASC" },
           },
           PAGE,
         )
-        for (const raw of items) {
+        return items.flatMap((raw) => {
           const externalId = id(raw.id)
-          if (externalId)
-            candidates.push({
-              kind,
-              externalId,
-              createdAt: epoch(raw.createdTime),
-              status: kind === "lead" ? LEAD_STATUS[outcomeOf(raw.stageSemanticId)] : null,
-            })
+          const outcome = outcomeOf(raw.stageSemanticId)
+          const one: CrmCandidate = {
+            kind,
+            externalId: externalId ?? "",
+            createdAt: epoch(raw.createdTime),
+            status: staged ? (outcome === "open" ? "open" : "closed") : null,
+          }
+          return externalId ? [{ outcome, one }] : []
+        })
+      }
+      const candidates: CrmCandidate[] = []
+      const converted: number[] = []
+      for (const [key, kind] of FOUND_KINDS) {
+        const ids = Array.isArray(found[key]) ? (found[key] as unknown[]).map(Number).filter(Number.isSafeInteger) : []
+        for (const { outcome, one } of await read(kind, "id", ids)) {
+          candidates.push(one)
+          if (kind === "lead" && outcome === "won") converted.push(Number(one.externalId))
         }
       }
+      // A converted lead's deal and contact need not hold the number; each names its lead in `leadId` (apidocs).
+      for (const kind of ["deal", "person"] as const)
+        for (const { one } of await read(kind, "leadId", converted))
+          if (!candidates.some((seen) => seen.kind === kind && seen.externalId === one.externalId)) candidates.push(one)
+      const target = Number(also?.externalId)
+      const known = candidates.some((seen) => seen.kind === also?.kind && seen.externalId === also?.externalId)
+      if (also && !known && Number.isSafeInteger(target))
+        candidates.push(...(await read(also.kind, "id", [target])).map(({ one }) => one))
       return candidates
     },
   }

@@ -37,6 +37,17 @@ export const REST3_FIELDS: Record<ItemType["type"], readonly string[]> = {
     "contactsId",
     "sourceId",
   ],
-  contact: [...COMMON, "name", "secondName", "lastName", "post", "companyId", "companiesId", "typeId", "sourceId"],
+  contact: [
+    ...COMMON,
+    "name",
+    "secondName",
+    "lastName",
+    "post",
+    "companyId",
+    "companiesId",
+    "typeId",
+    "sourceId",
+    "leadId",
+  ],
   company: [...COMMON, "typeId", "industryId", "revenue", "currencyId", "contactsId"],
 }

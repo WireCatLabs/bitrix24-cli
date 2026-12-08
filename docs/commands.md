@@ -1000,10 +1000,11 @@ b24 records lookup [options]
 | Option | What it does |
 |---|---|
 | `--file <file>` | a file holding the phone number; - reads stdin, so the number is not on the command line. |
+| `--target <ref>` | also this record, as lead:crm:<id>, deal:crm:<id> or person:crm:<id>, such as the one a call is bound to. |
 
 **Returns:** crm candidate — kind, id, status, created_at, created_at_local; every field: b24 commands info records lookup
 
-**Example:** `b24 work records lookup --file - --json`
+**Example:** `b24 work records lookup --file - --json`, `b24 work records lookup --file - --target deal:crm:42 --json`
 
 ## `b24 activities`
 
