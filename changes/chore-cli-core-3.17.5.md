@@ -8,4 +8,4 @@
 
 - **b24 and wcat no longer embed one shared store again and again.** wcat moves a shared store to the new default
   model and drops the old vectors. b24 on the older core embedded them again, in a loop with wcat. Built on
-  @wirecat/cli-core 3.17.5 (was 3.17.1).
+  @wirecat/cli-core 3.17.6 (was 3.17.1).
