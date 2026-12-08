@@ -2,6 +2,14 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.37.1 — 08.12.2026
+
+### Fixed
+
+- **`records lookup` brings the deals of every contact it found**, open or closed, so the open-deal level can win: the
+  duplicate search by phone never returns a deal. One more list per call when a contact was found, newest first, filtered on `contactsId`, which also matches
+  a deal where the contact is not the main one.
+
 ## 0.37.0 — 08.12.2026
 
 ### Changed — may break callers
