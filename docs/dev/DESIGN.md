@@ -281,7 +281,9 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
   when the portal refuses that read. The call's zone is the offset of `CALL_START_DATE`, as `Etc/GMT-N`.
 - `records lookup --file -` answers the leads, contacts and companies under one number
   (`crm.duplicate.findbycomm`, then one REST 3.0 list per kind for status and time only), for cli-core to choose the
-  record a note goes on. The choice is cli-core's, not b24's.
+  record a note goes on. A lead or deal is `open` or `closed` by its stage semantics. A converted lead also brings the
+  deal and contact whose `leadId` names it: two more lists, only when the number has a converted lead. The choice is
+  cli-core's, not b24's.
 - Only the calls of the users the CRM copy is for (`unassigned`, else the signed-in user); `scope: all` refuses.
 - A recording is downloaded only with `download_recordings` or `meetings transcribe`, from `CALL_RECORD_URL`, with no
   redirect. The link holds a token: never stored or printed. No `disk` scope. A portal with an outside telephony

@@ -153,6 +153,7 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `users show` |  | ✅ |  |
 | `records lookup` |  | ✅ |  |
 | `records lookup` | `--file` | ✅ |  |
+| `records lookup` | `--target` | ✅ |  |
 | `activities create` |  | ✅ |  |
 | `activities create` | `--subject` | ✅ |  |
 | `activities create` | `--title` | ✅ |  |
