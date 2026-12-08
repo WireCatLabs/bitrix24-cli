@@ -45,7 +45,7 @@ Kept from the template, the same for every service:
   key, the send journal records the attempt, the answer carries `operation_id`, and a write is tried again only when
   the portal refused its rate: one that got no answer is `outcome_unknown` (WC-PERM-13, WC-PERM-17, WC-OUT-10,
   WC-LIFE-9). `--dry-run` and
-  `B24_READ_ONLY` are cli-core's.
+  `WCB24_READ_ONLY` are cli-core's.
 - **MCP and doctor**, `src/program.ts`: cli-core's `appMcpCommand` and `appDoctorCommand`, with b24's own `name` and
   `untrusted` list (WC-MCP-11).
 - **The test harness**, `src/testing/harness.ts`: the CLI through its own `run()`, with a memory keyring and the fake

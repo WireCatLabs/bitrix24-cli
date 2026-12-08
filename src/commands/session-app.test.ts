@@ -83,7 +83,7 @@ describe("session start with a local application", () => {
     const ran = await b24(START, {
       keyring,
       portal: fakeApp(people()),
-      env: { B24_BITRIX24_CLIENT_SECRET: FAKE_CLIENT_SECRET },
+      env: { WCB24_BITRIX24_CLIENT_SECRET: FAKE_CLIENT_SECRET },
       openBrowser: relaying,
     })
     expect(ran.code, ran.err).toBe(0)

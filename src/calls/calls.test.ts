@@ -54,7 +54,7 @@ const portalWith = (
 ) => seededCrm({ "voximplant.statistic.get": history(rows), ...more })
 
 // Each test sets its own settings; the config folder is the file's, not the test's.
-beforeEach(() => rmSync(process.env.B24_CONFIG_DIR as string, { recursive: true, force: true }))
+beforeEach(() => rmSync(process.env.WCB24_CONFIG_DIR as string, { recursive: true, force: true }))
 
 const statistic = (portal: { calls: PortalCall[] }) =>
   portal.calls.filter(({ method }) => method === "voximplant.statistic.get")
@@ -215,7 +215,7 @@ describe("recordings", () => {
     expect((await b24(["work", "config", "set", "download_recordings", "true"])).code).toBe(0)
     const portal = portalWith([recorded], { "download.json": audio })
     expect((await b24(["work", "meetings", "sync", "--json"], { portal })).code).toBe(0)
-    const folder = join(process.env.B24_STATE_DIR as string, "recordings", "work")
+    const folder = join(process.env.WCB24_STATE_DIR as string, "recordings", "work")
     expect(readdirSync(folder)).toEqual(["externalCall.1.mp3"])
     expect(readFileSync(join(folder, "externalCall.1.mp3"), "utf8")).toBe(AUDIO)
     // Windows has no POSIX mode bits: Node reports 0o666 for any writable file.
@@ -256,7 +256,7 @@ describe("meetings sync --meeting copies the one call the owner names", () => {
     expect(ran.code, ran.err).toBe(0)
     expect(ran.json()).toMatchObject({ item: { meetings: 1, participants: 2 } })
     expect(statistic(portal).map(({ body }) => body.FILTER)).toEqual([{ CALL_ID: "externalCall.3" }])
-    const folder = join(process.env.B24_STATE_DIR as string, "recordings", "work")
+    const folder = join(process.env.WCB24_STATE_DIR as string, "recordings", "work")
     expect(readdirSync(folder)).toEqual(["externalCall.3.mp3"])
     const shown = (await b24(["work", "meetings", "show", "1", "--json"])).json() as {
       item: { provider_id: string; participants: unknown[]; attachments: { local_path: string }[] }
@@ -569,7 +569,7 @@ describe("meetings transcribe", () => {
     expect(statistic(portal).at(-1)?.body).toEqual({ FILTER: { CALL_ID: "externalCall.1" } })
     const transcript = await b24(["work", "meetings", "transcript", "1", "--json"], { portal })
     expect(transcript.out).toContain("Добрый день, это Ольга")
-    expect(readdirSync(process.env.B24_STATE_DIR as string)).not.toContain("recordings")
+    expect(readdirSync(process.env.WCB24_STATE_DIR as string)).not.toContain("recordings")
   })
 
   it("lists a call with no recording on the portal as failed, named by its ref, and goes on", async () => {
@@ -735,7 +735,7 @@ describe("meetings transcribe", () => {
       item: { attachments: { local_path: string }[] }
     }
     expect(shown.item.attachments[0]?.local_path).toMatch(/externalCall\.1\.wav$/)
-    const folder = join(process.env.B24_STATE_DIR as string, "recordings", "work")
+    const folder = join(process.env.WCB24_STATE_DIR as string, "recordings", "work")
     expect(readdirSync(folder)).toEqual(["externalCall.1.wav"])
     const downloads = portal.calls.filter(({ method }) => method === "download.json").length
     const again = await transcribe(portal, ["--replace"])
@@ -745,7 +745,7 @@ describe("meetings transcribe", () => {
 
   it("names the first stereo channel the employee and the second the client, whoever speaks first", async () => {
     const speakers = async (callType: string) => {
-      rmSync(process.env.B24_CONFIG_DIR as string, { recursive: true, force: true })
+      rmSync(process.env.WCB24_CONFIG_DIR as string, { recursive: true, force: true })
       const portal = portalWith([row(1, { CALL_RECORD_URL: LINK, CALL_TYPE: callType })], {
         "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
       })

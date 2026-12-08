@@ -118,7 +118,7 @@ They never loosen the profile. See [MCP](mcp.md).
 
 ## Checks that hold whatever the permissions say
 
-- **`B24_READ_ONLY=1`** refuses every write, for that shell or timer. An agent that `schedule agent` starts runs with
+- **`WCB24_READ_ONLY=1`** refuses every write, for that shell or timer. An agent that `schedule agent` starts runs with
   it.
 - **An employee's webhook cannot delete or clear.** Unless the webhook's user is a Bitrix24 administrator, `b24`
   refuses every delete, an update that sets a field to nothing, an unbind, a merge of duplicates and `api call batch`

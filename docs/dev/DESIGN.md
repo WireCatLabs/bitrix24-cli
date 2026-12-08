@@ -162,18 +162,18 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
 
 1. **Secrets.** The sign-in is the portal's incoming webhook address. Its secret is part of the URL path, so the whole
    address is the secret: kept in the system keyring under `bitrix24-cli` / `token:<profile>`, or in a private file
-   with `--credential-storage file`; `B24_TOKEN` comes first. It never reaches an error, a log, a run record or the
+   with `--credential-storage file`; `WCB24_TOKEN` comes first. It never reaches an error, a log, a run record or the
    output (WC-SECR-6, WC-SECR-7). A webhook acts with the rights of the employee who made it, so
    `session status --check` says whose rights those are: user id, name and whether that user is an admin.
    **A local application** is the second sign-in (owner, 2026-11-11): the owner creates it in their own portal, so
    there is no WireCat app to default to (a WC-SECR-25 exception) and `doctor` reports none. `session start --portal
-   <host> --client-id <id>` reads the key hidden, from stdin or from `B24_BITRIX24_CLIENT_SECRET`, signs in through
+   <host> --client-id <id>` reads the key hidden, from stdin or from `WCB24_BITRIX24_CLIENT_SECRET`, signs in through
    cli-core's oauth module with the relay page `https://wirecat.dev/webhooks/apps/b24-callback` (the application's "Your
    handler path") and the paste fallback, and exchanges and refreshes at `oauth.bitrix.info` by GET in its own
    `exchange` hook. The entry is `bitrix24-cli` / `oauth:bitrix24:<profile>`: tokens, the code and the key (every
    refresh needs the key), the portal from `client_endpoint` (refused unless it is the portal named) and the signed-in
    user's id. Calls go to `<portal>/rest/` or `/rest/api/` with the token as `auth` in the body. On `expired_token` the
-   call is sent once more with a refreshed token, a write too: a refused token did nothing. `B24_TOKEN` still comes
+   call is sent once more with a refreshed token, a write too: a refused token did nothing. `WCB24_TOKEN` still comes
    first; otherwise the application's entry, then the webhook's; each `session start` forgets the other kind. Bitrix24
    has no call that revokes a token, so `session end` forgets it on this computer only.
 2. **Permissions** follow WC-PERM-22:
@@ -183,7 +183,7 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
      `crm.assign-others`, checked when a create or update sets `assignedById` to someone other than the webhook's own
      user, whom Bitrix24 then tells they are responsible. The notification is how Bitrix24 is known to behave, not
      yet seen on the owner's portal;
-   - `B24_READ_ONLY` refuses every write;
+   - `WCB24_READ_ONLY` refuses every write;
    - `api call <method>` checks `api.<method>` and also the key of the command that does the same thing, so
      `api call crm.deal.update` cannot get round `deals.update: deny`. `crm.item.*` with `entityTypeId` 1 to 4 is
      the lead, deal, contact or company. A create or update that sets a stage (`stageId` in any letter case, a

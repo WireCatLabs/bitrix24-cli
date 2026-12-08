@@ -18,7 +18,7 @@ const harness = (entry = ["/opt/node", "/opt/b24/dist/bin/b24.js"]) => {
       .join(delimiter),
     HOME: join(root, "home"),
     XDG_CONFIG_HOME: join(root, "home", ".config"),
-    B24_STATE_DIR: join(root, "state"),
+    WCB24_STATE_DIR: join(root, "state"),
   }
   const ran: string[][] = []
   const system = {
@@ -57,7 +57,7 @@ describe("b24 schedule", () => {
       kind: "command",
       argv: ["sync"],
       when: { every: 60 },
-      environment: { B24_PROFILE: "work" },
+      environment: { WCB24_PROFILE: "work" },
     })
     const units = join(env.XDG_CONFIG_HOME ?? "", "systemd", "user")
     expect(readFileSync(join(units, "b24-schedule-crm.timer"), "utf8")).toContain("OnUnitInactiveSec=60min")
@@ -78,9 +78,9 @@ describe("b24 schedule", () => {
     expect((await b24("work", "schedule", "list", "--json")).out).not.toContain('"crm"')
   })
 
-  it("keeps the webhook's address out of the schedule file and the timer, even from B24_TOKEN", async () => {
+  it("keeps the webhook's address out of the schedule file and the timer, even from WCB24_TOKEN", async () => {
     const { b24, env, root } = harness()
-    env.B24_TOKEN = FAKE_HOOK
+    env.WCB24_TOKEN = FAKE_HOOK
     expect((await b24("work", "schedule", "command", "crm", "--every", "1h", "--", "sync")).code).toBe(0)
     expect(readFileSync(join(root, "state", "schedules", "crm", "schedule.json"), "utf8")).not.toContain(FAKE_SECRET)
     const units = join(env.XDG_CONFIG_HOME ?? "", "systemd", "user")
@@ -88,14 +88,14 @@ describe("b24 schedule", () => {
       expect(readFileSync(join(units, unit), "utf8")).not.toContain(FAKE_SECRET)
   })
 
-  it("refuses to install, remove, run or exec a schedule under B24_READ_ONLY", async () => {
+  it("refuses to install, remove, run or exec a schedule under WCB24_READ_ONLY", async () => {
     const { b24, env, ran, file } = harness()
-    env.B24_READ_ONLY = "1"
+    env.WCB24_READ_ONLY = "1"
     expect((await b24("work", "schedule", "command", "crm", "--every", "1h", "--", "sync")).code).not.toBe(0)
     expect(ran).toEqual([])
-    delete env.B24_READ_ONLY
+    delete env.WCB24_READ_ONLY
     await b24("work", "schedule", "command", "crm", "--every", "1h", "--", "sync")
-    env.B24_READ_ONLY = "1"
+    env.WCB24_READ_ONLY = "1"
     for (const words of [
       ["remove", "crm"],
       ["run", "crm"],
@@ -115,7 +115,7 @@ describe("b24 schedule", () => {
       const script = join(root, "fake-b24.js")
       writeFileSync(
         script,
-        `require("fs").writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ argv: process.argv.slice(2), profile: process.env.B24_PROFILE }))\n`,
+        `require("fs").writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ argv: process.argv.slice(2), profile: process.env.WCB24_PROFILE }))\n`,
       )
       const { b24, file } = harness([process.execPath, script])
       await b24("work", "schedule", "command", "crm", "--every", "1h", "--", "sync")
@@ -133,11 +133,11 @@ describe("b24 schedule", () => {
     await b24("work", "schedule", "command", "crm", "--every", "1h", "--", "sync")
     const written = JSON.parse(readFileSync(file, "utf8")) as { environment: Record<string, string> }
     expect(Object.keys(written.environment).sort()).toEqual([
-      "B24_CONFIG_DIR",
-      "B24_PROFILE",
-      "B24_STATE_DIR",
       "MESSAGING_STORE",
       "PATH",
+      "WCB24_CONFIG_DIR",
+      "WCB24_PROFILE",
+      "WCB24_STATE_DIR",
     ])
   })
 })

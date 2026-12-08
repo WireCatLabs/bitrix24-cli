@@ -9,9 +9,9 @@ import { b24, signedIn, synced } from "./testing/harness.js"
 
 const refusal = (rule: string) => ({ code: "permission_error", reason: `employee.${rule}`, details: { sent: false } })
 
-const config = () => join(process.env.B24_CONFIG_DIR ?? "", "config.json")
+const config = () => join(process.env.WCB24_CONFIG_DIR ?? "", "config.json")
 const allowing = (...keys: string[]) => {
-  mkdirSync(process.env.B24_CONFIG_DIR ?? "", { recursive: true })
+  mkdirSync(process.env.WCB24_CONFIG_DIR ?? "", { recursive: true })
   const permissions = Object.fromEntries(keys.map((key) => [key, "allow"]))
   writeFileSync(config(), JSON.stringify({ profiles: { work: { permissions } } }))
 }

@@ -9,7 +9,7 @@
   "fixtures": [
     {
       "path": "contract.env",
-      "text": "B24_TOKEN=https://synthetic.bitrix24.example/rest/1/wirecatfake0secret42/\n"
+      "text": "B24_TOKEN=https://synthetic.bitrix24.example/rest/1/wirecatfake0secret42/\nWCB24_TOKEN=https://synthetic.bitrix24.example/rest/1/wirecatfake0secret42/\n"
     }
   ],
   "cases": [

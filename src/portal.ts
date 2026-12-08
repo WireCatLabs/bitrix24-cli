@@ -65,7 +65,7 @@ export const appAuthFor = (command: Command): AppAuth | undefined => {
 }
 
 /**
- * `B24_TOKEN` first, as it is for every token CLI; then the application's sign-in, then the kept webhook. One
+ * `WCB24_TOKEN` first, as it is for every token CLI; then the application's sign-in, then the kept webhook. One
  * `session start` forgets the other kind, so a profile normally holds one of them.
  */
 export const storedSignIn = (command: Command): Webhook | AppAuth => {

@@ -55,7 +55,7 @@ b24 work session start
 
 `b24` asks for the address without showing it, or reads it from stdin, checks it against the portal and keeps it in
 the system keyring. `--credential-storage file` keeps it in a private file instead, for a computer with no keyring.
-`B24_TOKEN` set to the address is used before either. The address is the password: anyone who has it can do what
+`WCB24_TOKEN` set to the address is used before either. The address is the password: anyone who has it can do what
 the webhook's employee can.
 
 `b24 work session end` forgets the address on this computer. The webhook itself stays in Bitrix24 until you delete
@@ -87,7 +87,7 @@ Then sign in with your portal's host and Application ID in place of the example 
 b24 work session start --portal example.bitrix24.ru --client-id local.0123abcd.45678901
 ```
 
-`b24` asks for the key without showing it, or reads it from stdin or `B24_BITRIX24_CLIENT_SECRET`, and opens the
+`b24` asks for the key without showing it, or reads it from stdin or `WCB24_BITRIX24_CLIENT_SECRET`, and opens the
 portal's sign-in in the browser. After you allow the application, the page at `wirecat.dev/webhooks/apps/b24-callback`
 passes the answer back to `b24` on this computer. If the browser cannot reach `b24`, for example over SSH, paste the
 address the browser ended on into the terminal. `session status` then shows `kind: app`. Setting a webhook again with

@@ -70,12 +70,12 @@ try {
     NODE_OPTIONS: "",
     HOME: temp,
     DBUS_SESSION_BUS_ADDRESS: "disabled:",
-    B24_CONFIG_DIR: join(temp, "config"),
-    B24_STATE_DIR: join(temp, "state"),
-    B24_CACHE_DIR: join(temp, "cache"),
+    WCB24_CONFIG_DIR: join(temp, "config"),
+    WCB24_STATE_DIR: join(temp, "state"),
+    WCB24_CACHE_DIR: join(temp, "cache"),
     WIRECAT_STATE_DIR: join(temp, "wirecat"),
     MESSAGING_STORE: join(temp, "never-owner.db"),
-    B24_NO_UPDATE_CHECK: "1",
+    WCB24_NO_UPDATE_CHECK: "1",
   }
   const bin = join(installed, "node_modules", name, "dist/bin/b24.js")
   const run = (args: string[]) =>

@@ -11,7 +11,7 @@ const rememberedOf = (profile: string, env: NodeJS.ProcessEnv) => {
   return parts?.[1] && parts[2] ? { account: parts[1], user: parts[2] } : undefined
 }
 
-/** The portal and user of a profile's saved webhook; one from `B24_TOKEN` is no profile's own. */
+/** The portal and user of a profile's saved webhook; one from `WCB24_TOKEN` is no profile's own. */
 const savedOf = (profile: string, env: NodeJS.ProcessEnv, keyring: KeyringStore | undefined) => {
   const stored = new ProfileTokenStore({ app: IDENTITY, env, ...(keyring ? { keyring } : {}), warn: () => {} }).read(
     profile,

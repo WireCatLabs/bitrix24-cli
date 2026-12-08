@@ -8,7 +8,7 @@ export const PACKAGE = "@wirecat/bitrix24-cli"
 export const IDENTITY: AppIdentity = {
   command: "b24",
   appName: "bitrix24-cli",
-  envPrefix: "B24",
+  envPrefix: "WCB24",
   description: "read and change a Bitrix24 portal's CRM",
   version: VERSION,
   issues: "https://github.com/WireCatLabs/bitrix24-cli/issues/new",

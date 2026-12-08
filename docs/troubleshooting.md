@@ -27,7 +27,7 @@ b24 work session status --check    # the employee the sign-in acts as, and wheth
 | What you see | What to do |
 | --- | --- |
 | `b24` is not found | Open a new terminal, and check that npm's global folder is on `PATH`. |
-| "name a profile" | Put the profile first, as in `b24 work config show`, or set `B24_PROFILE`. |
+| "name a profile" | Put the profile first, as in `b24 work config show`, or set `WCB24_PROFILE`. |
 | The settings file does not read | `doctor` lists every problem in the file under `config.issues`. Run the `config unset` each one gives, or fix the file by hand. |
 | `doctor` lists `files.problems` | Other users of the computer can read `config.json` or enter its folder. Run each `chmod` that `doctor` prints after "to make it private:". `doctor` never changes a file mode itself. |
 
@@ -55,7 +55,7 @@ b24 work session status --check    # the employee the sign-in acts as, and wheth
 
 | What you see | What to do |
 | --- | --- |
-| A write is refused | The profile's permissions or `B24_READ_ONLY` stop it. See [permissions](permissions.md). |
+| A write is refused | The profile's permissions or `WCB24_READ_ONLY` stop it. See [permissions](permissions.md). |
 | `outcome_unknown` on a write | The portal may have made the change. Look at the record first (`sync`, then `show`), and write it again only if it is not there: otherwise Bitrix24 makes it a second time. See [write](usage.md#write). |
 
 ## Check that it works
