@@ -110,7 +110,12 @@ const refusedValue = (): Reply => ({
 const OPERATORS = new Set(["=", "!=", ">", ">=", "<", "<=", "in"])
 
 const compare = (left: unknown, op: string, right: unknown) => {
-  if (op === "in") return Array.isArray(right) && right.map(String).includes(String(left))
+  // A list field such as `contactsId` matches when any of its values is listed (live portal, 2026-12-08).
+  if (op === "in")
+    return (
+      Array.isArray(right) &&
+      (Array.isArray(left) ? left : [left]).some((one) => right.map(String).includes(String(one)))
+    )
   const time = typeof right === "string" && /^\d{4}-\d{2}-\d{2}T/.test(right)
   const a = time ? Date.parse(String(left)) : typeof right === "number" ? Number(left) : String(left)
   const b = time ? Date.parse(right) : right

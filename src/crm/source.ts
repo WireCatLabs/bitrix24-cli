@@ -571,7 +571,7 @@ export const bitrixCrmSource = (
       const answer = await caller.call("crm.duplicate.findbycomm", { type: "PHONE", values: [phone] })
       const found = (answer.result && !Array.isArray(answer.result) ? answer.result : {}) as Record<string, unknown>
       // One list a kind: its status and time, never a name or a phone.
-      const read = async (kind: CrmCandidate["kind"], field: "id" | "leadId", ids: number[]) => {
+      const read = async (kind: CrmCandidate["kind"], field: "id" | "leadId" | "contactsId", ids: number[]) => {
         if (!ids.length) return []
         const staged = kind === "lead" || kind === "deal"
         const { items } = await rest3Rows(
@@ -580,7 +580,8 @@ export const bitrixCrmSource = (
           {
             select: ["id", "createdTime", ...(staged ? ["stageSemanticId"] : [])],
             filter: [[field, "in", ids]],
-            order: { id: "ASC" },
+            // Newest first: a portal that caps a page below PAGE ends a contact's deals early, and the open ones are new.
+            order: { id: field === "contactsId" ? "DESC" : "ASC" },
           },
           PAGE,
         )
@@ -605,14 +606,23 @@ export const bitrixCrmSource = (
           if (kind === "lead" && outcome === "won") converted.push(Number(one.externalId))
         }
       }
+      const known = (kind?: string, externalId?: string) =>
+        candidates.some((seen) => seen.kind === kind && seen.externalId === externalId)
       // A converted lead's deal and contact need not hold the number; each names its lead in `leadId` (apidocs).
       for (const kind of ["deal", "person"] as const)
         for (const { one } of await read(kind, "leadId", converted))
-          if (!candidates.some((seen) => seen.kind === kind && seen.externalId === one.externalId)) candidates.push(one)
+          if (!known(kind, one.externalId)) candidates.push(one)
       const target = Number(also?.externalId)
-      const known = candidates.some((seen) => seen.kind === also?.kind && seen.externalId === also?.externalId)
-      if (also && !known && Number.isSafeInteger(target))
+      if (also && !known(also.kind, also.externalId) && Number.isSafeInteger(target))
         candidates.push(...(await read(also.kind, "id", [target])).map(({ one }) => one))
+      // Findbycomm never returns a deal. `contactsId` matches any contact on it, not only the main one (live 2026-12-08).
+      const people = candidates.flatMap(({ kind, externalId }) => (kind === "person" ? [Number(externalId)] : []))
+      // An employee who may not read deals still gets the leads and contacts the number found.
+      const deals = await read("deal", "contactsId", people.filter(Number.isSafeInteger)).catch((error: unknown) => {
+        if (unseen(error)) return []
+        throw error
+      })
+      for (const { one } of deals) if (!known("deal", one.externalId)) candidates.push(one)
       return candidates
     },
   }
