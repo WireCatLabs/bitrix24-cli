@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**246 ✅ · 91 ⛔ · 0 ❌** — 113 commands, 224 options.
+**248 ✅ · 91 ⛔ · 0 ❌** — 114 commands, 225 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -151,6 +151,8 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `users list` | `--limit` | ✅ |  |
 | `users list` | `--page` | ✅ |  |
 | `users show` |  | ✅ |  |
+| `records lookup` |  | ✅ |  |
+| `records lookup` | `--file` | ✅ |  |
 | `activities create` |  | ✅ |  |
 | `activities create` | `--subject` | ✅ |  |
 | `activities create` | `--title` | ✅ |  |
