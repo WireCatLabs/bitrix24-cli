@@ -84,7 +84,7 @@ describe("every remote command runs inside cli-core's run", () => {
       "activities create": ["work", "activities", "create", "comment", "--subject", REFS.deals, "--text", "Example"],
       "users list": ["work", "users", "list"],
       "users show": ["work", "users", "show", "7"],
-      "records by-phone": ["work", "records", "by-phone", "--phone-file", PHONE_FILE],
+      "records lookup": ["work", "records", "lookup", "--file", PHONE_FILE],
       "api call": ["work", "api", "call", "crm.deal.update", "--body", '{"id":102,"fields":{"title":"Example"}}'],
       "meetings sync": ["work", "meetings", "sync"],
       "files list": ["work", "files", "list", "--deal", "1"],

@@ -633,14 +633,14 @@
     {
       "path": [
         "records",
-        "by-phone"
+        "lookup"
       ],
       "summary": "the leads, contacts and companies the CRM holds under one phone number, with…",
       "effects": {
         "remote": "read",
         "local": "read"
       },
-      "permission": "records.by-phone",
+      "permission": "records.lookup",
       "entity": "crm_candidate"
     },
     {

@@ -989,21 +989,21 @@ b24 users show <user>
 
 the CRM's leads, contacts and companies of every kind at once, read live
 
-### `b24 records by-phone`
+### `b24 records lookup`
 
 the leads, contacts and companies the CRM holds under one phone number, with each one's status and when it was made; no names, phones or e-mails
 
 ```sh
-b24 records by-phone [options]
+b24 records lookup [options]
 ```
 
 | Option | What it does |
 |---|---|
-| `--phone-file <path>` | a file holding the phone number; - reads stdin, so the number is not on the command line. |
+| `--file <file>` | a file holding the phone number; - reads stdin, so the number is not on the command line. |
 
-**Returns:** crm candidate — kind, id, status, created_at, created_at_local; every field: b24 commands info records by-phone
+**Returns:** crm candidate — kind, id, status, created_at, created_at_local; every field: b24 commands info records lookup
 
-**Example:** `b24 work records by-phone --phone-file - --json`
+**Example:** `b24 work records lookup --file - --json`
 
 ## `b24 activities`
 

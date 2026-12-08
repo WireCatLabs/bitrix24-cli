@@ -6,7 +6,7 @@ import { seededCrm } from "../testing/fake-crm.js"
 import { ok } from "../testing/fake-portal.js"
 import { b24 } from "../testing/harness.js"
 
-it("records by-phone answers the leads and contacts under a number with status and time, read by id", async () => {
+it("records lookup answers the leads and contacts under a number with status and time, read by id", async () => {
   const crm = seededCrm({
     // apidocs crm.duplicate.findbycomm: the ids of each kind found, keyed by the kind.
     "crm.duplicate.findbycomm": () => ok({ LEAD: [lead, junk, converted], CONTACT: [contact] }),
@@ -18,7 +18,7 @@ it("records by-phone answers the leads and contacts under a number with status a
   const file = join(mkdtempSync(join(tmpdir(), "b24-phone-")), "phone")
   writeFileSync(file, "+79000000001\n")
 
-  const ran = await b24(["work", "records", "by-phone", "--phone-file", file, "--json"], { portal: crm })
+  const ran = await b24(["work", "records", "lookup", "--file", file, "--json"], { portal: crm })
   expect(ran.code, ran.err).toBe(0)
   const { items } = ran.json() as { items: Record<string, unknown>[] }
   expect(items.map(({ kind, id, status }) => [kind, id, status])).toEqual([

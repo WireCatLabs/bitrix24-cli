@@ -279,7 +279,7 @@ and `type`); field names are from the REST 3.0 field pages and the `user.get` an
   join. Since 2026-12-08 it is also the call's `crmRecord` (cli-core #3840), where a recording rule writes its note;
   a call the portal bound to nothing gets its CRM activity's owner (`crm.activity.get`, once a call per sync, the 3-hour overlap read again), and none
   when the portal refuses that read. The call's zone is the offset of `CALL_START_DATE`, as `Etc/GMT-N`.
-- `records by-phone --phone-file -` answers the leads, contacts and companies under one number
+- `records lookup --file -` answers the leads, contacts and companies under one number
   (`crm.duplicate.findbycomm`, then one REST 3.0 list per kind for status and time only), for cli-core to choose the
   record a note goes on. The choice is cli-core's, not b24's.
 - Only the calls of the users the CRM copy is for (`unassigned`, else the signed-in user); `scope: all` refuses.
