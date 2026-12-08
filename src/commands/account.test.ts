@@ -24,7 +24,7 @@ const syncedWork = async () => {
   expect((await b24(["work", "session", "start"], { keyring, portal: me, stdin: FAKE_HOOK })).code).toBe(0)
   const ran = await b24(["work", "sync", "--json"], { keyring, portal: seededCrm() })
   expect(ran.code).toBe(0)
-  const crm = join(process.env.B24_STATE_DIR ?? "", "crm", "work")
+  const crm = join(process.env.WCB24_STATE_DIR ?? "", "crm", "work")
   mkdirSync(crm, { recursive: true })
   writeFileSync(join(crm, "own-companies.json"), "[]")
   return { keyring, crm }
@@ -123,7 +123,7 @@ describe("account remove", () => {
 
   it("--delete-data refuses when nothing tells which portal another profile holds", async () => {
     const { keyring } = await syncedWork()
-    const accounts = join(process.env.B24_STATE_DIR ?? "", "accounts")
+    const accounts = join(process.env.WCB24_STATE_DIR ?? "", "accounts")
     writeFileSync(join(accounts, "home.json"), `${JSON.stringify({ account: "unknown" })}\n`)
     keyring.set("bitrix24-cli", "token:home", "not a webhook")
     const refused = await b24(["work", "account", "remove", "--delete-data", "--yes", "--json"], { keyring })

@@ -1772,7 +1772,7 @@
     "storeReset": null,
     "storage": {
       "app": "bitrix24-cli",
-      "env": "B24"
+      "env": "WCB24"
     },
     "settings": null,
     "accountRemove": {

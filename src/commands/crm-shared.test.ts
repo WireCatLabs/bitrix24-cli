@@ -124,9 +124,9 @@ describe("sync and field definitions", () => {
 })
 
 describe("lists read the store, --offline too", () => {
-  it("under B24_READ_ONLY a read on a new machine answers empty with no sign-in and creates no store", async () => {
+  it("under WCB24_READ_ONLY a read on a new machine answers empty with no sign-in and creates no store", async () => {
     const store = join(mkdtempSync(join(tmpdir(), "new-machine-")), "wirecat.db")
-    const env = { B24_READ_ONLY: "1", MESSAGING_STORE: store }
+    const env = { WCB24_READ_ONLY: "1", MESSAGING_STORE: store }
     const listed = await b24(["work", "deals", "list", "--json"], { env, keyring: memoryKeyring() })
     expect(items(listed)).toEqual([])
     // No sign-in names no CRM user, so the answer is short and says so, exiting 1 as an incomplete answer does.
@@ -276,12 +276,12 @@ describe("writes", () => {
     expect(portal.row("deal", 102)).toBeUndefined()
   })
 
-  it("refuses under B24_READ_ONLY before any request", async () => {
+  it("refuses under WCB24_READ_ONLY before any request", async () => {
     const { portal, ref, calls } = await synced()
     const before = calls()
     const ran = await b24(["work", "deals", "update", ref("deals", 102), "--title", "x"], {
       portal,
-      env: { B24_READ_ONLY: "1" },
+      env: { WCB24_READ_ONLY: "1" },
     })
     expect(ran.code).toBe(5)
     expect(calls()).toBe(before)

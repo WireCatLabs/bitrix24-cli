@@ -161,7 +161,7 @@ const pbxSource: MeetingSource = {
   files: async () => null,
 }
 
-beforeEach(() => rmSync(process.env.B24_CONFIG_DIR as string, { recursive: true, force: true }))
+beforeEach(() => rmSync(process.env.WCB24_CONFIG_DIR as string, { recursive: true, force: true }))
 
 describe("calls export writes other phone systems' calls onto the contact", () => {
   it("shows in a dry run what it would send and its gates, and sends nothing", async () => {
@@ -252,7 +252,7 @@ describe("calls export writes other phone systems' calls onto the contact", () =
       REGISTER,
       FINISH,
     ])
-    const state = join(process.env.B24_STATE_DIR as string, "calls-export", `${HOST}.json`)
+    const state = join(process.env.WCB24_STATE_DIR as string, "calls-export", `${HOST}.json`)
     expect(JSON.parse(readFileSync(state, "utf8"))).toMatchObject({
       "asterisk:office:1700000000.42": { call_id: "externalCall.fake1", activity_id: 901 },
     })
@@ -317,7 +317,7 @@ describe("calls export writes other phone systems' calls onto the contact", () =
     const { app, crm, keyring, meeting } = await setUp()
     await allow(keyring)
     expect((await b24(["work", "config", "set", "export_calls", "true"], { keyring })).code).toBe(0)
-    const folder = join(process.env.B24_STATE_DIR as string, "calls-export")
+    const folder = join(process.env.WCB24_STATE_DIR as string, "calls-export")
     mkdirSync(folder, { recursive: true })
     writeFileSync(
       join(folder, `${HOST}.json`),

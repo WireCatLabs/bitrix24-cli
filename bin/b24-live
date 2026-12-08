@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs this checkout's build of `b24` against the owner's live portal, read-only by default.
-# The webhook address comes from the keyring and reaches b24 only as B24_TOKEN; it is never printed.
+# The webhook address comes from the keyring and reaches b24 only as WCB24_TOKEN; it is never printed.
 # Config, state and the store are a throwaway folder: a branch build must not migrate the owner's real store.
 #
 #   bin/b24-live <account>            # builds this checkout, syncs into the throwaway store and reads; changes nothing
@@ -12,7 +12,7 @@
 #                           # when every step passed, appends
 #                           # the version and commit to docs/dev/live-checks.txt, which bin/release checks
 #   bin/b24-live <account> --write --lead-only   # the lead's writes alone: no deal, comment, file, contact or company
-#   B24_KEYRING_ACCOUNT=<account> bin/b24-live [--write [--lead-only]]
+#   WCB24_KEYRING_ACCOUNT=<account> bin/b24-live [--write [--lead-only]]
 # The log keeps ids, refs, statuses and counts only: never a client's title, name, amount or price.
 # <account> is the keyring entry `secret-tool store --label=… service bitrix24 account <account>` holds the webhook in.
 set -euo pipefail
@@ -27,10 +27,10 @@ for arg in "$@"; do
     *) given=$arg ;;
   esac
 done
-account=${given:-${B24_KEYRING_ACCOUNT:-}}
+account=${given:-${WCB24_KEYRING_ACCOUNT:-}}
 [ -n "$account" ] || {
   echo "name the keyring account that holds the portal's webhook (service bitrix24):" >&2
-  echo "  bin/b24-live <account> [--write]   or   B24_KEYRING_ACCOUNT=<account> bin/b24-live [--write]" >&2
+  echo "  bin/b24-live <account> [--write]   or   WCB24_KEYRING_ACCOUNT=<account> bin/b24-live [--write]" >&2
   exit 2
 }
 [ -z "$lead_only" ] || [ -n "$write" ] || { echo "--lead-only goes with --write" >&2; exit 2; }
@@ -39,9 +39,9 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 # Built here, so the live record names the commit that actually ran.
 (cd "$root" && pnpm -s build >/dev/null)
 
-B24_TOKEN=$(secret-tool lookup service bitrix24 account "$account" 2>/dev/null) || true
-[ -n "$B24_TOKEN" ] || { echo "no keyring entry: service bitrix24 account $account" >&2; exit 1; }
-export B24_TOKEN
+WCB24_TOKEN=$(secret-tool lookup service bitrix24 account "$account" 2>/dev/null) || true
+[ -n "$WCB24_TOKEN" ] || { echo "no keyring entry: service bitrix24 account $account" >&2; exit 1; }
+export WCB24_TOKEN
 
 sandbox=$(mktemp -d)
 # The output and the run records outlive the throwaway folder, so a failed step can be read afterwards; they hold field
@@ -81,7 +81,7 @@ trap cleanup EXIT
 b24() {
   HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config" XDG_DATA_HOME="$sandbox/data" XDG_STATE_HOME="$sandbox/state" \
     XDG_CACHE_HOME="$sandbox/cache" MESSAGING_STORE="$sandbox/wirecat.db" DBUS_SESSION_BUS_ADDRESS=disabled: \
-    env -u B24_CONFIG_DIR -u B24_STATE_DIR -u B24_CACHE_DIR -u WIRECAT_STATE_DIR -u WIRECAT_CONFIG_DIR \
+    env -u WCB24_CONFIG_DIR -u WCB24_STATE_DIR -u WCB24_CACHE_DIR -u WIRECAT_STATE_DIR -u WIRECAT_CONFIG_DIR \
     node "$root/dist/bin/b24.js" live "$@"
 }
 # Owner-only store settings: the store is this check's own throwaway copy, never the owner's, so the markers cli-core

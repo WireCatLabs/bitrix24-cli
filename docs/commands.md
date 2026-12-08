@@ -8,7 +8,7 @@ how it can fail. Every entry is generated from the program itself, so it matches
 You or your agent find the exact words for a task here, such as the query fields of `deals list` or the options
 of `deals move`. For the same list as JSON, an agent runs `b24 commands --json`.
 
-**The first word is the profile**, a name you choose: `b24 work config show`. `B24_PROFILE`
+**The first word is the profile**, a name you choose: `b24 work config show`. `WCB24_PROFILE`
 does the same for a whole shell session. No profile is assumed: a command that uses an account stops without one and
 lists the profiles on this computer.
 
@@ -78,13 +78,13 @@ b24 session start [options]
 |---|---|
 | `--credential-storage <storage>` | where the sign-in is kept: keyring (the default, which falls back to a private file by itself when no keyring works), or file, not recommended. Default: `keyring`. |
 | `--portal <host>` | sign in through a local application on this portal, such as example.bitrix24.ru. |
-| `--client-id <id>` | the local application's Application ID (client_id), or B24_BITRIX24_CLIENT_ID; its key comes from B24_BITRIX24_CLIENT_SECRET, a hidden prompt or stdin. |
+| `--client-id <id>` | the local application's Application ID (client_id), or WCB24_BITRIX24_CLIENT_ID; its key comes from WCB24_BITRIX24_CLIENT_SECRET, a hidden prompt or stdin. |
 
 **Example:** `b24 work session start`, `b24 work session start --json`, `b24 work session start --portal example.bitrix24.ru --client-id local.0123abcd.45678901`
 
 ### `b24 session status`
 
-show how this profile signs in, with a webhook or a local application, and where that comes from: B24_TOKEN, the keyring or a file; never the address, the key or a token
+show how this profile signs in, with a webhook or a local application, and where that comes from: WCB24_TOKEN, the keyring or a file; never the address, the key or a token
 
 ```sh
 b24 session status [options]
@@ -1602,7 +1602,7 @@ b24 schedule command <name> <args> [options]
 
 ### `b24 schedule agent`
 
-start an agent (claude, codex, gemini, cursor, opencode, openclaw, hermes, grok, kimi) with a prompt on a timer; it runs with B24_READ_ONLY=1, so it reads and drafts and cannot send, and its own limits hold it to these CLIs' commands; an agent with no such limit is refused (`schedule agents list` says which) — its answer is kept and you are notified
+start an agent (claude, codex, gemini, cursor, opencode, openclaw, hermes, grok, kimi) with a prompt on a timer; it runs with WCB24_READ_ONLY=1, so it reads and drafts and cannot send, and its own limits hold it to these CLIs' commands; an agent with no such limit is refused (`schedule agents list` says which) — its answer is kept and you are notified
 
 **Changes something on this computer only.**
 

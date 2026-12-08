@@ -8,7 +8,7 @@ import { fakePortal, ok } from "./testing/fake-portal.js"
 import { b24, signedIn, synced } from "./testing/harness.js"
 
 const withPermissions = async (permissions: Record<string, string>, body: () => Promise<void>) => {
-  const dir = process.env.B24_CONFIG_DIR ?? ""
+  const dir = process.env.WCB24_CONFIG_DIR ?? ""
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, "config.json"), JSON.stringify({ profiles: { work: { permissions } } }))
   try {

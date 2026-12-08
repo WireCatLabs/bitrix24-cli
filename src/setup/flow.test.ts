@@ -22,7 +22,7 @@ const portal = () =>
 const APP_ENTRY = ["bitrix24-cli", "oauth:bitrix24:work"] as const
 const APP_KEY = APP_ENTRY.join(":")
 
-const configs = () => ({ B24_CONFIG_DIR: mkdtempSync(join(tmpdir(), "b24-setup-")) })
+const configs = () => ({ WCB24_CONFIG_DIR: mkdtempSync(join(tmpdir(), "b24-setup-")) })
 
 const apply = async (
   answers: Record<string, unknown>,
@@ -187,7 +187,12 @@ describe("the setup flow", () => {
     const argv = ["setup", "run", "apply", "--json", "--answer-stdin"]
     for (const answers of [{ webhook: FAKE_HOOK }, {}]) {
       const keyring = memoryKeyring(answers.webhook ? {} : { "bitrix24-cli:token:deals": FAKE_HOOK })
-      const { code, error } = await apply(answers, { fake, argv, keyring, env: { ...configs(), B24_PROFILE: "deals" } })
+      const { code, error } = await apply(answers, {
+        fake,
+        argv,
+        keyring,
+        env: { ...configs(), WCB24_PROFILE: "deals" },
+      })
       expect(code).not.toBe(0)
       expect(error()).toMatchObject({ code: "validation_error" })
       expect(error().message).toContain("is a command")

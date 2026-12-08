@@ -91,7 +91,7 @@ Bitrix24's own access rights do that.
 
 ## Writes and search
 
-Every write is checked against the permissions and kept in the send journal. `B24_READ_ONLY=1` refuses every write.
+Every write is checked against the permissions and kept in the send journal. `WCB24_READ_ONLY=1` refuses every write.
 Assigning a record to another employee is refused until you allow it. A stage change can still start the portal's own
 robots, which may write to your clients: if your portal has such robots, set `permissions.deals.move` and
 `permissions.leads.move` to `readonly` or `deny` before an agent gets the profile over MCP, where `ask` does not ask
@@ -127,8 +127,8 @@ not offered over MCP.
 
 `schedule command` installs a timer (systemd, launchd or Task Scheduler) that runs `b24` on its own, with no
 terminal. The timer runs `b24 schedule exec <file>`, and the schedule file in the state folder holds the words, the
-profile, your `PATH` and the folders `b24` uses (`B24_CONFIG_DIR`, `B24_STATE_DIR`, `MESSAGING_STORE`), never the
-webhook's address. Each run checks the permissions again. `B24_READ_ONLY` refuses
+profile, your `PATH` and the folders `b24` uses (`WCB24_CONFIG_DIR`, `WCB24_STATE_DIR`, `MESSAGING_STORE`), never the
+webhook's address. Each run checks the permissions again. `WCB24_READ_ONLY` refuses
 `schedule command`, `remove`, `run` and `exec`. Over MCP an agent may run a saved schedule with `schedule run`,
 behind the permission key `schedule.run`; `schedule exec` runs only a file in the tool's own schedules folder and is
 not offered over MCP. Adding, pausing, resuming or removing a timer over MCP

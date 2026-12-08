@@ -9,11 +9,11 @@ const saved = { ...process.env }
 // cli-base's setup already gave this file a fresh TMPDIR and HOME, a keyring that throws and no network, and points
 // every folder and store variable at them (WC-TEST-1, WC-STORE-14). The config folder is set only because tests
 // write into it by name.
-process.env.B24_CONFIG_DIR = join(tmpdir(), "config")
-process.env.B24_NO_UPDATE_CHECK = "1"
-process.env.B24_TEST_ARGV_LOG = ARGV_LOG
-delete process.env.B24_PROFILE
-delete process.env.B24_READ_ONLY
+process.env.WCB24_CONFIG_DIR = join(tmpdir(), "config")
+process.env.WCB24_NO_UPDATE_CHECK = "1"
+process.env.WCB24_TEST_ARGV_LOG = ARGV_LOG
+delete process.env.WCB24_PROFILE
+delete process.env.WCB24_READ_ONLY
 delete process.env.AI_AGENT
 delete process.env.CLAUDECODE
 
@@ -31,7 +31,7 @@ const STORE_OPEN_LIMIT_MS = 30_000
 
 beforeEach(async () => {
   const own = mkdtempSync(join(stores, "test-"))
-  process.env.B24_STATE_DIR = join(own, "state")
+  process.env.WCB24_STATE_DIR = join(own, "state")
   process.env.MESSAGING_STORE = join(own, "store.db")
   const { openB24Store } = await import("../store.js")
   await (await openB24Store(process.env)).close()

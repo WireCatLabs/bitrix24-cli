@@ -59,7 +59,7 @@ Agent:  (runs b24 work deals move deal:42 "Contract signed")
   portal, also offline. None of the other tools in the comparison documents a copy like this.
 - **A permission on every action.** Each command and each Bitrix24 method has its own level: allow, ask, read only or
   deny. Methods that message people or start workflows, and giving a record to another employee, are refused until
-  you allow them. `B24_READ_ONLY=1` stops every write.
+  you allow them. `WCB24_READ_ONLY=1` stops every write.
 - **Writes you can check first.** `--dry-run` shows what a write would do and every permission it checks, and sends
   nothing. A write that got no answer is never sent again on its own, so a lost connection makes no second deal.
 - **The webhook stays in the system keyring.** Its address is the password, and it never appears in output, errors

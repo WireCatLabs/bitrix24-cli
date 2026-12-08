@@ -6,7 +6,7 @@ import { b24 } from "../testing/harness.js"
 
 /** Runs `body` with the profile's permissions saved in the config file, as the owner sets them. */
 const withPermissions = async (permissions: Record<string, string>, body: () => Promise<void>) => {
-  const dir = process.env.B24_CONFIG_DIR ?? ""
+  const dir = process.env.WCB24_CONFIG_DIR ?? ""
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, "config.json"), JSON.stringify({ profiles: { work: { permissions } } }))
   try {
@@ -88,10 +88,10 @@ describe("create", () => {
     expect((await b24(["work", "organizations", "create", "--name", "x", "--owner", "7"], { portal })).code).toBe(0)
   })
 
-  it("refuses under B24_READ_ONLY and under a denied key, and sends nothing", async () => {
+  it("refuses under WCB24_READ_ONLY and under a denied key, and sends nothing", async () => {
     const portal = added()
     const create = ["work", "organizations", "create", "--name", "x"]
-    expect((await b24(create, { portal, env: { B24_READ_ONLY: "1" } })).code).toBe(5)
+    expect((await b24(create, { portal, env: { WCB24_READ_ONLY: "1" } })).code).toBe(5)
     await withPermissions({ "organizations.create": "deny" }, async () => {
       expect((await b24(create, { portal })).code).toBe(5)
     })

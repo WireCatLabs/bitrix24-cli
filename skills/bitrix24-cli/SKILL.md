@@ -28,7 +28,7 @@ robots that write to real clients. One call, one action: run it, read the answer
 
 ## The profile
 
-The first word is the profile: `b24 work deals list`; `B24_PROFILE=work` does the same for a shell. Without one, an
+The first word is the profile: `b24 work deals list`; `WCB24_PROFILE=work` does the same for a shell. Without one, an
 account command exits `2` and lists the profiles in `details.profiles`. Never pick one for the owner: ask.
 
 ## Answer a question from the CRM

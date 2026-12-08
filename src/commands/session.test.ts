@@ -36,7 +36,7 @@ describe("session", () => {
     const hooks = { work: FAKE_HOOK, home: FAKE_HOOK.replace("/7/", "/9/") }
     for (const [profile, hook] of Object.entries(hooks))
       expect((await b24([profile, "session", "start"], { keyring, portal: portal(), stdin: hook })).code).toBe(0)
-    expect(readdirSync(join(process.env.B24_STATE_DIR ?? "", "pace"))).toEqual(["portal-example.bitrix24.test.json"])
+    expect(readdirSync(join(process.env.WCB24_STATE_DIR ?? "", "pace"))).toEqual(["portal-example.bitrix24.test.json"])
   })
 
   it("start names a department head a manager, and anyone else not one even when departments are refused", async () => {
@@ -106,7 +106,7 @@ describe("session", () => {
     const keyring = signedIn()
     const listed = await b24(["session", "list", "--json"], {
       keyring,
-      env: { B24_CONFIG_DIR: process.env.B24_CONFIG_DIR },
+      env: { WCB24_CONFIG_DIR: process.env.WCB24_CONFIG_DIR },
     })
     expect(listed.code).toBe(0)
     const ended = await b24(["work", "session", "end", "--json"], { keyring })
@@ -114,10 +114,10 @@ describe("session", () => {
     expect(keyring.get("bitrix24-cli", "token:work")).toBeNull()
   })
 
-  it("B24_TOKEN comes first", async () => {
+  it("WCB24_TOKEN comes first", async () => {
     const ran = await b24(["work", "session", "status", "--json"], {
       keyring: memoryKeyring(),
-      env: { B24_TOKEN: FAKE_HOOK },
+      env: { WCB24_TOKEN: FAKE_HOOK },
     })
     expect(ran.json().item).toMatchObject({ state: "saved", token_from: "environment" })
   })
@@ -164,14 +164,14 @@ describe("session", () => {
       expect((await b24(["home", "session", "start"], { keyring, portal: colleague, stdin: hook })).code).toBe(0)
     })
 
-    it("counts no profile as a holder for B24_TOKEN, nor one whose session ended", async () => {
+    it("counts no profile as a holder for WCB24_TOKEN, nor one whose session ended", async () => {
       const keyring = await signedInAsWork()
       await b24(["work", "session", "end"], { keyring })
       const ran = await b24(["home", "session", "start"], {
         keyring,
         portal: portal(),
         stdin: FAKE_HOOK,
-        env: { B24_TOKEN: FAKE_HOOK },
+        env: { WCB24_TOKEN: FAKE_HOOK },
       })
       expect(ran.code).toBe(0)
     })

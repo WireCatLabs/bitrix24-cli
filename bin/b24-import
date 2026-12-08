@@ -31,10 +31,10 @@ account=$2
 [ -n "$profile" ] && [ -n "$account" ] || usage
 
 # A moved folder or store sends the import somewhere Desktop never looks.
-for name in MESSAGING_STORE B24_CONFIG_DIR B24_STATE_DIR B24_DATA_DIR; do
+for name in MESSAGING_STORE WCB24_CONFIG_DIR WCB24_STATE_DIR WCB24_DATA_DIR; do
   [ -z "${!name:-}" ] || die "$name is set, so the import would not reach the store Desktop reads; unset it first"
 done
-unset B24_TOKEN B24_PROFILE
+unset WCB24_TOKEN WCB24_PROFILE
 
 command -v secret-tool >/dev/null || die "secret-tool is not installed (Debian/Ubuntu: apt install libsecret-tools)"
 command -v npm >/dev/null || die "npm is not installed; install Node.js 22.16 or newer"

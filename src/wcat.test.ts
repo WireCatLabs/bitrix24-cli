@@ -42,7 +42,7 @@ describe("--wcat-describe", () => {
       wcat_describe: 2,
       name: "b24",
       desktop: {
-        storage: { app: "bitrix24-cli", env: "B24" },
+        storage: { app: "bitrix24-cli", env: "WCB24" },
         sync: { run: ["{profile}", "sync", "--record", "--json"] },
       },
     })
