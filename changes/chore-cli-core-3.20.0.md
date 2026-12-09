@@ -11,4 +11,4 @@
   `wcat models speech set openai` it runs beside other calls to a model service, and is never relayed.
 - **A `readonly` profile refuses `account remove --delete-data`**, which deletes the portal's data from this
   computer. `--keep-data` runs as before.
-- Built on @wirecat/cli-core 3.20.0 (was 3.19.0).
+- Built on @wirecat/cli-core 3.20.0 (was 3.19.1).
