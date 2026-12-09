@@ -11,8 +11,8 @@
     "group": "shared-roots",
     "rule": "same-path-contract",
     "target": "b24+drive+tg+wa+zm mcp add: summary",
-    "expected": "b24: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", drive: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", tg: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent,…\", wa: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", zm: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\"",
-    "reason": "cli-core 3.20.0 made mcp add's summary longer, and tg 0.147.0 published on it while b24, drive, wa and zm are on 3.19.x. It goes stale once they all publish on 3.20.x: then remove this entry",
-    "review_after": "2026-12-16"
+    "expected": "b24: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent,…\", drive: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", tg: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent,…\", wa: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\", zm: \"add this profile's local MCP server to Codex, Claude Code or Hermes Agent\"",
+    "reason": "cli-core 3.20 says in mcp add's summary how many tools may write; drive, wa and zm are still published on cli-core 3.19. The summary is cli-core's, so this entry goes once they ship on 3.20",
+    "review_after": "2026-12-23"
   }
 ]
