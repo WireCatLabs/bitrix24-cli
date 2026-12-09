@@ -12,9 +12,11 @@ import {
   MEETING_QUERY,
   type MeetingStore,
   type MeetingTranscriptReceiptStore,
+  processesElsewhereWhen,
   queryWordsAfterOptions,
   type refreshMeetingIndex,
   runBudgetOf,
+  speechLeavesMachine,
   type TranscriptionSpeech,
 } from "@wirecat/cli-core"
 import { Command } from "commander"
@@ -126,16 +128,19 @@ const REPORT = v.strictObject({
 export const transcribeCommand = (deps: TranscribeDeps): Command => {
   const command = queryWordsAfterOptions(
     answerEntity(
-      annotate(new Command("transcribe"), {
-        effects: FETCH,
-        cooperative: true,
-        partial: true,
-        query: defineQuery(MEETING_QUERY),
-        examples: [
-          `${IDENTITY.command} work meetings transcribe --max-meetings 20 --json`,
-          `${IDENTITY.command} work meetings transcribe "duration_ms>=60000" --json`,
-        ],
-      }),
+      processesElsewhereWhen(
+        annotate(new Command("transcribe"), {
+          effects: FETCH,
+          cooperative: true,
+          partial: true,
+          query: defineQuery(MEETING_QUERY),
+          examples: [
+            `${IDENTITY.command} work meetings transcribe --max-meetings 20 --json`,
+            `${IDENTITY.command} work meetings transcribe "duration_ms>=60000" --json`,
+          ],
+        }),
+        speechLeavesMachine({ profileSettings: false }),
+      ),
       "call_transcription_report",
       REPORT,
     ),
