@@ -2,7 +2,7 @@
 
 The command line is the default. MCP is for a client that cannot run commands (a chat app, a remote agent).
 
-- `b24 work mcp serve` serves one profile on stdin and stdout; `b24 work mcp add claude-code --allow-writes` (or
+- `b24 work mcp serve` serves one profile on stdin and stdout; `b24 work mcp add claude-code` (or
   `codex`) adds it to that client; `b24 work mcp config` prints the entry for any other client. One server for
   several profiles: `b24 mcp serve --profiles work,sales` or `--profiles all`; each tool then takes `profile`.
 - The server has three tools: `b24_tools_search` finds a command, then `b24_read` or `b24_write` runs it with

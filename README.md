@@ -107,8 +107,8 @@ Ask in plain words. The agent picks the commands.
 - **ChatGPT or Claude in the browser** reach it through your own tunnel, after a login with a one-time code.
 
 ```sh
-b24 work mcp add claude-code --allow-writes   # or: codex
-b24 work mcp config                           # the entry for Claude Desktop, Cursor and others
+b24 work mcp add claude-code   # or: codex
+b24 work mcp config            # the entry for Claude Desktop, Cursor and others
 ```
 
 Over MCP nobody is at a terminal to answer a question, so a write set to `ask` goes ahead. Before an agent gets the

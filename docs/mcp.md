@@ -21,11 +21,12 @@ write at `ask` goes ahead.
 ## Add b24 to an agent
 
 ```sh
-b24 work mcp add claude-code --allow-writes   # or codex
-b24 work mcp check                            # the handshake and the tool list, as the client sees them
+b24 work mcp add claude-code   # or codex
+b24 work mcp check             # the handshake and the tool list, as the client sees them
 ```
 
-`--allow-writes` says you know the profile offers tools that write. For any other client, `b24 work mcp config`
+`mcp add` says how many of the profile's tools may write, and how to turn writes off (`b24 config set writes off`).
+For any other client, `b24 work mcp config`
 prints the entry to paste into its settings. By hand, for Claude Code:
 
 ```sh
@@ -75,7 +76,7 @@ Choose one before you add the server:
 To make one server stricter than the profile, give it its own levels. They never loosen the profile:
 
 ```sh
-b24 work mcp add claude-code --allow-writes --permission deals.delete=deny --permission leads.delete=deny
+b24 work mcp add claude-code --permission deals.delete=deny --permission leads.delete=deny
 b24 work mcp serve --permission deals=readonly
 ```
 

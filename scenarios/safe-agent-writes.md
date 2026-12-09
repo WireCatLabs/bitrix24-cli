@@ -6,8 +6,8 @@ steps:
     why: a stage change can start the portal's robots, which write to clients. Over MCP nobody answers ask, so only readonly stops the move
   - run: b24 work config set permissions.deals.delete deny
     why: no agent deletes a deal, whatever it is asked
-  - run: b24 work mcp add claude-code --permission leads.delete=deny --allow-writes
-    why: adds this profile to Claude Code. This server also refuses lead deletes, and --allow-writes says you accept the writes it still offers
+  - run: b24 work mcp add claude-code --permission leads.delete=deny
+    why: adds this profile to Claude Code. This server also refuses lead deletes, and mcp add says how many tools may still write
   - run: b24 work config show
     why: each permission with its level and where it came from
   - run: b24 work runs list
