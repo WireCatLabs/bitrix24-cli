@@ -74,8 +74,11 @@ computer, or more of Bitrix24 than sales data, such as tasks, chats and workflow
 
 ## Quick start
 
+In [WireCat Desktop](https://wirecat.dev/en/download), add Bitrix24 from the tool list and paste an incoming webhook
+address when it asks, or a local application's ID and key. Or in a terminal:
+
 ```sh
-npm install -g @wirecat/bitrix24-cli
+pnpm add -g @wirecat/bitrix24-cli   # or: npm install -g @wirecat/bitrix24-cli
 b24 skill install                  # the agent skill, for Claude Code, Codex, Gemini CLI and OpenClaw
 b24 work setup                     # make an inbound webhook in Bitrix24, tick its permissions, paste its address
 b24 work sync                      # copy your deals, leads and their clients
