@@ -38,6 +38,9 @@ it("records lookup answers the records under a number, open or closed, with what
     ["deal", String(open), "open"],
   ])
   expect(items[0]?.created_at).toBe("2026-12-01T07:00:00.000Z")
+  expect(items.every(({ updated_at }) => typeof updated_at === "string" && !Number.isNaN(Date.parse(updated_at)))).toBe(
+    true,
+  )
   const asked = crm.calls.find(({ method }) => method === "crm.duplicate.findbycomm")
   expect(asked?.body).toEqual({ type: "PHONE", values: ["+79000000001"] })
   const byContact = crm.calls.filter(({ body }) => JSON.stringify(body).includes('"contactsId","in"'))

@@ -578,7 +578,7 @@ export const bitrixCrmSource = (
           caller,
           `crm.${TYPES[kind].type}.list`,
           {
-            select: ["id", "createdTime", ...(staged ? ["stageSemanticId"] : [])],
+            select: ["id", "createdTime", "updatedTime", ...(staged ? ["stageSemanticId"] : [])],
             filter: [[field, "in", ids]],
             // Newest first: a portal that caps a page below PAGE ends a contact's deals early, and the open ones are new.
             order: { id: field === "contactsId" ? "DESC" : "ASC" },
@@ -592,6 +592,7 @@ export const bitrixCrmSource = (
             kind,
             externalId: externalId ?? "",
             createdAt: epoch(raw.createdTime),
+            updatedAt: epoch(raw.updatedTime),
             status: staged ? (outcome === "open" ? "open" : "closed") : null,
           }
           return externalId ? [{ outcome, one }] : []

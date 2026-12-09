@@ -991,7 +991,7 @@ the CRM's leads, contacts and companies of every kind at once, read live
 
 ### `b24 records lookup`
 
-the leads, contacts and companies the CRM holds under one phone number, with each one's status and when it was made; no names, phones or e-mails
+the leads, contacts and companies the CRM holds under one phone number, with each one's status and when it was made and last changed; no names, phones or e-mails
 
 ```sh
 b24 records lookup [options]
@@ -1002,7 +1002,7 @@ b24 records lookup [options]
 | `--file <file>` | a file holding the phone number; - reads stdin, so the number is not on the command line. |
 | `--target <ref>` | also this record, as lead:crm:<id>, deal:crm:<id> or person:crm:<id>, such as the one a call is bound to. |
 
-**Returns:** crm candidate — kind, id, status, created_at, created_at_local; every field: b24 commands info records lookup
+**Returns:** crm candidate — kind, id, status, created_at, updated_at, created_at_local, updated_at_local; every field: b24 commands info records lookup
 
 **Example:** `b24 work records lookup --file - --json`, `b24 work records lookup --file - --target deal:crm:42 --json`
 
@@ -1026,7 +1026,7 @@ b24 activities create <kind> [options]
 
 | Option | What it does |
 |---|---|
-| `--subject <ref>` | a record it is on: deal:<id>, lead:<id>, person:<id> or organization:<id> as a list or deals show gives it, or the same with crm: (deal:crm:<id>, person:crm:<id>) by the CRM's id, as the CRM, people list and organizations list show it, for a record the copy does not keep too; repeat it for more. Default: ``. |
+| `--subject <ref>` | a record it is on: deal:<id>, lead:<id>, person:<id> or organization:<id> as a list or deals show gives it, or by the CRM's id: deal:crm:<id>, lead:crm:<id>, person:crm:<id> or organization:crm:<id>, as the CRM, people list and organizations list show it, for a record the copy does not keep too; repeat it for more. Default: ``. |
 | `--title <title>` | its title. |
 | `--text <text>` | a comment's text, needed for a comment; a task's description. |
 | `--text-file <path>` | read the text from this file; - reads stdin. |
