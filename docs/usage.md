@@ -90,6 +90,12 @@ One portal's copy belongs to one user: the first sync remembers the webhook's us
 A sync through a webhook of another user is refused.
 `b24 work config unset crm.bitrix24:example.bitrix24.ru.self` gives the copy to the next one.
 
+The sync also takes that user for you and links them to you in WireCat, so the clients of your own deals and leads
+count as your contacts, not as strangers. A user that WireCat already joined to someone under another name is not
+linked: the link waits for you to confirm it. When the webhook belongs to a colleague or a service account, turn the
+link off before the first sync with `b24 work config set crm.bitrix24:example.bitrix24.ru.owner-link off`. Only you
+set it, and a link made before stays until you undo it.
+
 A profile reads offline only what its own user may read, as the table says. Whether the user is an administrator
 comes from the last `sync`. For anyone else, the unassigned deals and those of the users they chose stay out of lists,
 `show` (`not_found`), the funnel and `search all`, even in a copy their own sync made. A sign-in that names no portal
