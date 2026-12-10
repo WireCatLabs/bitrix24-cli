@@ -2,6 +2,23 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.39.1 — 10.12.2026
+
+### Fixed
+
+- **The webhook's own user is you.** A sync now links that user to you in WireCat even when their e-mail address
+  sits on a mail contact no account has seen, so the clients of your own deals and leads count as your contacts
+  (cli-core 3.20.11, its pull request 3924). `config set crm.bitrix24:<portal>.owner-link off` still turns it off.
+- **cli-core 3.20.11** (from 3.20.10): the shared store moves to version 93, so every other WireCat CLI that opens it
+  needs a version that speaks it (`<cli> upgrade`).
+- **The clients of your own deals and leads are your contacts, not strangers.** `sync` links the webhook's or the
+  local application's user to you in WireCat (cli-core 3.20.10). A user already joined to someone under another name
+  is only proposed. When the webhook belongs to a colleague or a service account,
+  `config set crm.bitrix24:<portal>.owner-link off` turns it off
+  (docs/usage.md, "Whose deals and leads").
+- **cli-core 3.20.10** (from 3.20.0): contacts never list the owner as a contact of their own, and the shared store
+  moves to version 92, so every other WireCat CLI that opens it needs a version that speaks it (`<cli> upgrade`).
+
 ## 0.39.0 — 09.12.2026
 
 ### Changed — may break callers
