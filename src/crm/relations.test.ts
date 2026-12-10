@@ -1,5 +1,5 @@
 import { crmGapsOf, type MessageStore, openCache, openStore } from "@wirecat/cli-core"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { fakeCrm } from "../testing/fake-crm.js"
 import { b24, synced } from "../testing/harness.js"
 
@@ -79,6 +79,13 @@ const resync = async (crm: ReturnType<typeof fakeCrm>) => {
 }
 
 describe("relationships from the portal", () => {
+  // The webhook's own user would join the owner (owner-link), which src/calls/calls.test.ts covers; these tests
+  // follow each portal user as a person of their own.
+  beforeEach(async () => {
+    const off = await b24(["work", "config", "set", `crm.bitrix24:${PORTAL.account}.owner-link`, "off", "--json"])
+    if (off.code !== 0) throw new Error(`config set failed: ${off.err}`)
+  })
+
   it("makes Acme's contacts its members, the deal's contacts and owner its people, and Emma Northstar's employee", async () => {
     const { crm, deal: dealId } = northstar()
     const { ref } = await synced(crm)
