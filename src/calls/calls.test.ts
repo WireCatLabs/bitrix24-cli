@@ -309,8 +309,9 @@ describe("people", () => {
       const olga = await personOf(`${HOST}/contact/${contact}`)
       expect(olga?.name).toBe("Olga Example")
       expect(caller?.uid).toBe(olga?.uid)
+      // User 7 is the webhook's own user, so the sync links them to the owner (owner-link).
       const user = await personOf(`${HOST}/user/7`)
-      expect(user?.name).toBe("Example Owner")
+      expect(user?.uid).toBe((await store.people.owner())?.uid)
       const listed = (await b24(["work", "meetings", "list", "--json"])).json() as {
         items: { call: { manager: { name: string; person: string } } }[]
       }
