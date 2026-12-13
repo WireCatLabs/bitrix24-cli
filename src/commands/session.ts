@@ -193,8 +193,8 @@ const startCommand = () =>
     )
     .option(
       "--credential-storage <storage>",
-      "where the sign-in is kept: keyring (the default, which falls back to a private file by itself when no " +
-        "keyring works), or file, not recommended",
+      "where the sign-in is kept: keyring only (a locked keyring is an error) or file only, not recommended; " +
+        "left out, the keyring with a private file behind it",
       storageOf,
       "keyring" as TokenStorage,
     )
