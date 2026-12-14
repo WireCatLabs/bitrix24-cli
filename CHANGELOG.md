@@ -2,6 +2,34 @@
 
 Notable changes to `@wirecat/bitrix24-cli`. One section per version, newest first.
 
+## 0.40.0 — 14.12.2026
+
+### Added
+
+- **`store compact` gives the store's free pages back to the disk and puts its pages in order** (cli-core 3.22.2).
+  `--dry-run` says what it would free, and a running `serve` compacts the store at night at most once a week. `store
+  info` shows the last compact.
+
+### Changed — may break callers
+
+- **A locked or unreachable keyring is its own error, never "not signed in"** (cli-core 3.22.0, cli-base 3.8.0). The
+  command fails with `provider_unavailable` and reason `credentials.unreachable` (exit 12) and asks to unlock the
+  keyring. It was `configuration_error` with `keyring.unreachable` (exit 3). Watch for: a script that matched the old
+  reason or exit 3 must match the new ones.
+
+### Fixed
+
+- **A schedule keeps the credential storage it was made with.** `schedule command` saves
+  `WIRECAT_CREDENTIAL_STORAGE` (from the variable or `--credential-storage`), so the timer's run uses the same store
+  as the command that made it.
+- **`session start --credential-storage` help says what each value does.** `keyring` is the keyring only, and a
+  locked keyring is an error; `file` is the file only; left out, the keyring with a private file behind it. The help
+  said `keyring` falls back to a file by itself, which is no longer true.
+- **A schedule's timer keeps working after a Node or package upgrade** (cli-core 3.22.2). The systemd units that
+  `schedule` and `serve` write now start a stable program link instead of a versioned Node folder, and units made by
+  an earlier version are repointed.
+- **`session status --check --offline` refuses before it opens the keyring** (cli-core 3.22.1).
+
 ## 0.39.1 — 10.12.2026
 
 ### Fixed
