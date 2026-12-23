@@ -284,7 +284,10 @@ const endCommand = () =>
     .action(function (this: Command) {
       refuseUnderReadOnly(this, "session end")
       const { env, profile, tokens, keyring } = contextOf(this)
-      const ended = [...tokens.remove(profile), ...appStorage(env, profile, keyring).remove()]
+      // An application sign-in kept in a file ends also where no keyring answers; with neither kind found, a keyring
+      // that does not answer is an error, since the token may still be in it.
+      const app = appStorage(env, profile, keyring).remove()
+      const ended = [...app, ...(app.length ? tokens.remove(profile) : tokens.end(profile))]
       answer(this, { profile, ended: [...new Set(ended)] })
     })
 

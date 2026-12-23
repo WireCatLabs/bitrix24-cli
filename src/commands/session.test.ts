@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs"
 import { join } from "node:path"
 import { memoryKeyring } from "@wirecat/cli-base"
 import { describe, expect, it } from "vitest"
+import { appStorage } from "../bitrix/oauth.js"
 import { FAKE_HOOK, FAKE_SECRET, fakePortal, ok } from "../testing/fake-portal.js"
 import { b24, signedIn } from "../testing/harness.js"
 
@@ -112,6 +113,27 @@ describe("session", () => {
     const ended = await b24(["work", "session", "end", "--json"], { keyring })
     expect(ended.code).toBe(0)
     expect(keyring.get("bitrix24-cli", "token:work")).toBeNull()
+  })
+
+  it("end fails on a locked keyring, which may still hold the sign-in, but ends either kind kept in a file", async () => {
+    const dead = (): never => {
+      throw new Error("keyring locked")
+    }
+    const locked = { get: dead, set: dead, delete: dead }
+    const ended = await b24(["locked", "session", "end", "--json"], { keyring: locked })
+    expect(ended.code).toBe(12)
+    expect(JSON.parse(ended.err).error).toMatchObject({ reason: "credentials.unreachable" })
+    const file = ["--credential-storage", "file", "--json"]
+    await b24(["hook", "session", "start", ...file], { keyring: locked, portal: portal(), stdin: FAKE_HOOK })
+    const hook = await b24(["hook", "session", "end", "--json"], { keyring: locked })
+    expect(hook.json().item).toMatchObject({ ended: ["file"] })
+    appStorage(process.env, "app", locked, "file").write({
+      tokens: { accessToken: "fake", refreshToken: "fake", expiresAt: 1, scopes: [] },
+      client: { clientId: "fake", clientSecret: "fake" },
+      extra: { host: "https://example.bitrix24.test", userId: "7" },
+    })
+    const app = await b24(["app", "session", "end", "--json"], { keyring: locked })
+    expect(app.json().item).toMatchObject({ ended: ["file"] })
   })
 
   it("WCB24_TOKEN comes first", async () => {
