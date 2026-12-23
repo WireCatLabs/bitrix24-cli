@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { mcpOverStdio } from "@wirecat/cli-core/testing"
 import { beforeEach, describe, expect, it } from "vitest"
@@ -230,6 +230,27 @@ describe("recordings", () => {
     // A second sync reads the kept file, never the portal's link again.
     await b24(["work", "meetings", "sync", "--rescan", "--json"], { portal })
     expect(portal.calls.filter(({ method }) => method === "download.json")).toHaveLength(1)
+  })
+
+  it("leave the sync incomplete when one cannot be written here, and the answer names its call", async () => {
+    await b24(["work", "config", "set", "download_recordings", "true"])
+    const folder = join(process.env.WCB24_STATE_DIR as string, "recordings", "work")
+    rmSync(folder, { recursive: true, force: true })
+    mkdirSync(dirname(folder), { recursive: true })
+    writeFileSync(folder, "a file in the folder's place")
+    try {
+      const portal = portalWith([row(1, { CALL_RECORD_URL: LINK }), row(2)], {
+        "download.json": { text: AUDIO, headers: { "content-type": "audio/mpeg" } },
+      })
+      const ran = await b24(["work", "meetings", "sync", "--json"], { portal })
+      expect(ran.code, ran.err).toBe(0)
+      expect(JSON.parse(ran.out)).toMatchObject({
+        item: { meetings: 2, failed: 1, warnings: [{ external_id: "externalCall.1" }] },
+        meta: { complete: false, issues: [{ code: "provider_error", source: "bitrix24" }] },
+      })
+    } finally {
+      rmSync(folder, { force: true })
+    }
   })
 
   it("never follows a link into a private network, and saves the call without it", async () => {
