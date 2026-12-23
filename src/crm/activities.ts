@@ -117,13 +117,21 @@ const refused = (error: unknown) =>
 export interface ActivityOwners {
   deal: readonly string[]
   lead: readonly string[]
-  /** The won or lost ones (`deal:12`), with when each last changed: their comments are read only after a change. */
-  closed?: ReadonlyMap<string, number>
+  /** The won or lost ones (`deal:12`): their comments are read only after a change. */
+  closed?: ReadonlySet<string>
+  /** When each (`deal:12`) last changed. */
+  changed?: ReadonlyMap<string, number>
 }
+
+type OwnerKind = "deal" | "lead"
+const OWNER_KINDS: readonly OwnerKind[] = ["deal", "lead"]
+const isOwner = (owners: ActivityOwners, one: CrmActivity["on"][number]) =>
+  (one.kind === "deal" || one.kind === "lead") && owners[one.kind].includes(one.externalId)
 
 /** The deals and leads assigned to these users: the ones a `mine` copy keeps. */
 export const ownersOf = async (caller: BitrixCaller, assignees: readonly number[]): Promise<ActivityOwners> => {
-  const closed = new Map<string, number>()
+  const closed = new Set<string>()
+  const changed = new Map<string, number>()
   const listed = async (type: "deal" | "lead") => {
     const params = {
       select: ["id", "stageSemanticId", "updatedTime"],
@@ -134,20 +142,22 @@ export const ownersOf = async (caller: BitrixCaller, assignees: readonly number[
     return items.flatMap((raw) => {
       const one = id(raw.id)
       if (one === null) return []
-      if (outcomeOf(raw.stageSemanticId) !== "open") closed.set(`${type}:${one}`, epoch(raw.updatedTime) ?? 0)
+      if (outcomeOf(raw.stageSemanticId) !== "open") closed.add(`${type}:${one}`)
+      changed.set(`${type}:${one}`, epoch(raw.updatedTime) ?? 0)
       return [one]
     })
   }
-  return { deal: await listed("deal"), lead: await listed("lead"), closed }
+  return { deal: await listed("deal"), lead: await listed("lead"), closed, changed }
 }
 
 /**
- * An activity found by its bindings may belong to a contact or company and only be bound to the deal, as an e-mail
- * often is (FIND-2594): its deals and leads are then asked for, one request each.
+ * An activity found by its bindings may belong to a contact or company, as an e-mail often is (FIND-2594), or to a deal
+ * or lead this copy does not read, and only be bound to one it does: its deals and leads are then asked for, one
+ * request each.
  */
-const boundActivity = async (caller: BitrixCaller, raw: Raw) => {
+const boundActivity = async (caller: BitrixCaller, raw: Raw, owners: ActivityOwners) => {
   const own = ownerOf(raw)
-  if (own.length > 0) return activityOf(raw, own)
+  if (own.some((one) => isOwner(owners, one))) return activityOf(raw, own)
   const answer = await caller.call("crm.activity.binding.list", { activityId: Number(raw.ID) })
   const on = rawsOf(answer.result).flatMap((one) => {
     const kind = OWNERS[String(one.entityTypeId) as keyof typeof OWNERS]
@@ -157,24 +167,43 @@ const boundActivity = async (caller: BitrixCaller, raw: Raw) => {
   return activityOf(raw, on)
 }
 
-/** Ids per `BINDINGS` filter: one list of activities per this many deals or leads. */
+/** Ids per `BINDINGS` or `UF_CRM_TASK` filter: one list per this many deals or leads. */
 const OWNERS_PER_READ = 50
 
-const groupsOf = (owners: Pick<ActivityOwners, "deal" | "lead">) =>
-  (["deal", "lead"] as const).flatMap((kind) => {
-    const all = [...owners[kind]]
-    return Array.from({ length: Math.ceil(all.length / OWNERS_PER_READ) }, (_, at) => ({
-      type: kind === "deal" ? 2 : 1,
-      ids: all.slice(at * OWNERS_PER_READ, (at + 1) * OWNERS_PER_READ),
-    }))
-  })
+interface Group {
+  kind: OwnerKind
+  ids: string[]
+  /** The last row read of it: an id, or a comment's offset. */
+  after: number
+}
 
-/** A task's binding to a deal is `D_<id>`, to a lead `L_<id>`; the filter takes a list of them (seen live 2026-11-13). */
-const taskGroupsOf = (owners: ActivityOwners) => {
-  const all = [...owners.deal.map((one) => `D_${one}`), ...owners.lead.map((one) => `L_${one}`)]
-  return Array.from({ length: Math.ceil(all.length / OWNERS_PER_READ) }, (_, at) =>
-    all.slice(at * OWNERS_PER_READ, (at + 1) * OWNERS_PER_READ),
-  )
+/**
+ * The group of deals or leads a page reads, named in the cursor by its ids (`<list>:deal:<first>-<last>:<after>`):
+ * they are listed anew by the run that resumes a round, and a place in the list would then skip some. Any other cursor
+ * starts the list over.
+ */
+const groupOf = (owners: ActivityOwners, page: string, size: number): Group | undefined => {
+  const [, kind, first, last, after] = /^\w+:(deal|lead):(\d+)-(\d+):(\d+)$/.exec(page) ?? []
+  if (kind === undefined) return groupAfter(owners, "deal", 0, size)
+  const at = kind as OwnerKind
+  const ids = owners[at].filter((one) => Number(one) >= Number(first) && Number(one) <= Number(last))
+  return ids.length ? { kind: at, ids, after: Number(after) } : groupAfter(owners, at, Number(last), size)
+}
+
+const groupAfter = (owners: ActivityOwners, kind: OwnerKind, last: number, size: number): Group | undefined => {
+  for (const one of OWNER_KINDS.slice(OWNER_KINDS.indexOf(kind))) {
+    const ids = owners[one].filter((id) => one !== kind || Number(id) > last).sort((a, b) => Number(a) - Number(b))
+    if (ids.length) return { kind: one, ids: ids.slice(0, size), after: 0 }
+  }
+  return undefined
+}
+
+const pageOf = (list: string, { kind, ids, after }: Group) => `${list}:${kind}:${ids[0]}-${ids.at(-1)}:${after}`
+
+/** The page after `group`, read to its end; undefined after the last. */
+const pageAfter = (list: string, owners: ActivityOwners, { kind, ids }: Group, size: number) => {
+  const next = groupAfter(owners, kind, Number(ids.at(-1)), size)
+  return next && pageOf(list, next)
 }
 
 /** A comment's text keeps its words: `[B]`, `[URL=…]` and the other BB codes are dropped, a link's address too. */
@@ -201,53 +230,57 @@ export const commentOf = (raw: Raw, on: CrmActivity["on"]): CrmActivity | null =
 /** One page of `crm.timeline.comment.list`, fixed by the portal (apidocs crm.timeline.comment.list). */
 const COMMENTS_PAGE = 50
 
+/** As far back as cli-core's first read of activities. */
+const COMMENT_DAYS = 90
+
 /**
  * The timeline comments on the open deals and leads, and on the closed ones changed since `since`. The portal gives
  * them one deal or lead per request and ignores a filter on their id or time (seen live 2026-11-13), so each is read
- * whole, by offset (`comment:<index>:<start>`), and those older than the read are left out. A comment is not a
- * change of its deal, so one on a deal closed and left alone waits until the deal changes; an edited comment keeps its
- * first text.
+ * whole, by offset. A comment is not a change of its deal, so one on a deal closed and left alone waits until the deal
+ * changes: a changed deal's comments are kept from the last `COMMENT_DAYS`, any other's from `since`.
  */
 const readComments = async (
   caller: BitrixCaller,
-  owners: ActivityOwners | null,
+  all: ActivityOwners | null,
+  started: number,
   since: number,
-  parts: string[],
-  cursor: string,
+  page: string,
 ): Promise<CrmPage<CrmActivity>> => {
-  const done: CrmPage<CrmActivity> = { items: [], hasMore: false, cursor }
-  if (!owners) return done
+  const done: CrmPage<CrmActivity> = { items: [], hasMore: false, cursor: String(started) }
+  if (!all) return done
   const from = since - OVERLAP_MS
-  const quiet = (kind: string, one: string) => (owners.closed?.get(`${kind}:${one}`) ?? Infinity) < from
-  const read = (["deal", "lead"] as const).flatMap((kind) =>
-    owners[kind].filter((one) => !quiet(kind, one)).map((externalId) => ({ kind, externalId })),
-  )
-  const index = Number(parts[1]) || 0
-  const start = Number(parts[2]) || 0
-  const on = read[index]
-  if (!on) return done
+  const changedAt = (kind: OwnerKind, one: string) => all.changed?.get(`${kind}:${one}`) ?? 0
+  const read = (kind: OwnerKind) =>
+    all[kind].filter((one) => !all.closed?.has(`${kind}:${one}`) || changedAt(kind, one) >= from)
+  const owners = { deal: read("deal"), lead: read("lead") }
+  const group = groupOf(owners, page, 1)
+  const externalId = group?.ids[0]
+  if (!group || externalId === undefined) return done
+  const { kind, after } = group
   const answer = await caller.call("crm.timeline.comment.list", {
-    filter: { ENTITY_ID: Number(on.externalId), ENTITY_TYPE: on.kind },
+    filter: { ENTITY_ID: Number(externalId), ENTITY_TYPE: kind },
     select: ["ID", "CREATED", "AUTHOR_ID", "COMMENT"],
     order: { ID: "ASC" },
-    start,
+    start: after,
   })
   const rows = rawsOf(answer.result)
+  const oldest = changedAt(kind, externalId) >= from ? Math.min(from, started - COMMENT_DAYS * 86_400_000) : from
   const items = rows
-    .map((raw) => commentOf(raw, [on]))
-    .filter((one): one is CrmActivity => one !== null && one.createdAt >= from)
-  if (rows.length === COMMENTS_PAGE && answer.next !== undefined)
-    return { items, hasMore: true, nextCursor: `comment:${index}:${start + COMMENTS_PAGE}` }
-  return index + 1 < read.length ? { items, hasMore: true, nextCursor: `comment:${index + 1}:0` } : { ...done, items }
+    .map((raw) => commentOf(raw, [{ kind, externalId }]))
+    .filter((one): one is CrmActivity => one !== null && one.createdAt >= oldest)
+  const nextCursor =
+    rows.length === COMMENTS_PAGE && answer.next !== undefined
+      ? pageOf("comment", { ...group, after: after + COMMENTS_PAGE })
+      : pageAfter("comment", owners, group, 1)
+  return nextCursor ? { items, hasMore: true, nextCursor } : { ...done, items }
 }
 
 /**
  * The activities on deals and leads, then the tasks bound to them, changed since `since`: REST 2 lists, paged by id
  * (`activity:<last id>`, then `task:<last id>`) so a row changed mid-read never shifts the rest. With `owners`, only
- * the activities and tasks bound to those, `OWNERS_PER_READ` at a time (`activity:<group>:<last id>`,
- * `task:<group>:<last id>`), then their timeline comments: a first read of a large portal otherwise lists every
- * activity and task of 90 days to keep a few (PERF-106, DEBT-348). A webhook without the `task` scope still reads the
- * activities and comments; the tasks are a gap.
+ * the activities and tasks bound to those, `OWNERS_PER_READ` at a time, then their timeline comments (`groupOf`): a
+ * first read of a large portal otherwise lists every activity and task of 90 days to keep a few (PERF-106, DEBT-348).
+ * A webhook without the `task` scope still reads the activities and comments; the tasks are a gap.
  */
 export const readActivities = async (
   caller: BitrixCaller,
@@ -257,56 +290,64 @@ export const readActivities = async (
   context?: CrmCallContext,
   owners?: () => Promise<ActivityOwners>,
 ): Promise<CrmPage<CrmActivity>> => {
-  const after = portalTime(since - OVERLAP_MS)
-  const parts = (page ?? "activity").split(":")
-  const list = parts[0]
-  const cursor = String(started)
+  const changedAfter = portalTime(since - OVERLAP_MS)
+  const at = page ?? "activity"
+  const list = at.split(":")[0]
+  const all = owners ? await owners() : null
+  if (list === "comment") return readComments(caller, all, started, since, at)
+  const group = all ? groupOf(all, at, OWNERS_PER_READ) : null
+  const after = group ? group.after : Number(at.split(":").at(-1)) || 0
+  /** Where the read goes from the last row of a page: on in the list or the group, to the next group, or on to `end`. */
+  const following = (name: string, items: CrmActivity[], lastId: string | null, end: CrmPage<CrmActivity>) => {
+    const next =
+      !all || !group
+        ? lastId && `${name}:${lastId}`
+        : lastId
+          ? pageOf(name, { ...group, after: Number(lastId) })
+          : pageAfter(name, all, group, OWNERS_PER_READ)
+    return next ? { items, hasMore: true as const, nextCursor: next } : { ...end, items }
+  }
   if (list === "activity") {
-    const groups = owners ? groupsOf(await owners()) : null
-    const group = groups && parts.length === 3 ? Number(parts[1]) || 0 : 0
-    const from = groups && parts.length !== 3 ? 0 : Number(parts.at(-1)) || 0
-    const at = groups?.[group]
-    if (groups && !at) return { items: [], hasMore: true, nextCursor: "task:0" }
+    const end: CrmPage<CrmActivity> = { items: [], hasMore: true, nextCursor: "task:0" }
+    if (all && !group) return end
     const answer = await caller.call("crm.activity.list", {
       order: { ID: "ASC" },
       filter: {
-        ">ID": from,
-        ...(at
-          ? { BINDINGS: at.ids.map((owner) => ({ OWNER_TYPE_ID: at.type, OWNER_ID: Number(owner) })) }
+        ">ID": after,
+        ...(group
+          ? {
+              BINDINGS: group.ids.map((owner) => ({
+                OWNER_TYPE_ID: group.kind === "deal" ? 2 : 1,
+                OWNER_ID: Number(owner),
+              })),
+            }
           : { "@OWNER_TYPE_ID": [1, 2] }),
-        ">=LAST_UPDATED": after,
+        ">=LAST_UPDATED": changedAfter,
       },
       select: ACTIVITY_SELECT,
       start: 0,
     })
     const rows = rawsOf(answer.result)
     const items = (
-      at ? await Promise.all(rows.map((raw) => boundActivity(caller, raw))) : rows.map((raw) => activityOf(raw))
+      all ? await Promise.all(rows.map((raw) => boundActivity(caller, raw, all))) : rows.map((raw) => activityOf(raw))
     ).filter((one): one is CrmActivity => one !== null)
-    const lastId = id(rows.at(-1)?.ID)
-    if (!groups) return { items, hasMore: true, nextCursor: lastId ? `activity:${lastId}` : "task:0" }
-    const next = lastId
-      ? `activity:${group}:${lastId}`
-      : group + 1 < groups.length
-        ? `activity:${group + 1}:0`
-        : "task:0"
-    return { items, hasMore: true, nextCursor: next }
+    return following("activity", items, id(rows.at(-1)?.ID), end)
   }
-  if (list === "comment") return readComments(caller, owners ? await owners() : null, since, parts, cursor)
-  const refs = owners ? taskGroupsOf(await owners()) : null
-  const group = refs && parts.length === 3 ? Number(parts[1]) || 0 : 0
-  const from = refs && parts.length !== 3 ? 0 : Number(parts.at(-1)) || 0
-  const ended: CrmPage<CrmActivity> = refs
-    ? { items: [], hasMore: true, nextCursor: "comment:0:0" }
-    : { items: [], hasMore: false, cursor }
-  const at = refs?.[group]
-  if (refs && !at) return ended
+  const end: CrmPage<CrmActivity> = all
+    ? { items: [], hasMore: true, nextCursor: "comment:0" }
+    : { items: [], hasMore: false, cursor: String(started) }
+  if (all && !group) return end
   let answer: Awaited<ReturnType<BitrixCaller["call"]>>
   try {
     answer = await caller.call("tasks.task.list", {
       order: { ID: "asc" },
       // Without a copy's deals and leads, tasks bound to neither are dropped here: no filter asks for a binding's type.
-      filter: { ">ID": from, ">=CHANGED_DATE": after, ...(at ? { UF_CRM_TASK: at } : {}) },
+      filter: {
+        ">ID": after,
+        ">=CHANGED_DATE": changedAfter,
+        // A binding to a deal is `D_<id>`, to a lead `L_<id>`; the filter takes a list of them (seen live 2026-11-13).
+        ...(group ? { UF_CRM_TASK: group.ids.map((one) => `${group.kind === "deal" ? "D" : "L"}_${one}`) } : {}),
+      },
       select: TASK_SELECT,
       start: 0,
     })
@@ -318,12 +359,9 @@ export const readActivities = async (
       message: "the sign-in may not read Bitrix24 tasks (the task scope): the activities were read, the tasks were not",
       ...(typeof scope === "string" ? { scope } : { scope: "task" }),
     })
-    return ended
+    return end
   }
   const tasks = rawsOf(fieldOf(answer.result, "tasks")).filter(isRaw)
   const items = tasks.map(taskOf).filter((one): one is CrmActivity => one !== null)
-  const lastId = id(tasks.at(-1)?.id)
-  if (!refs) return lastId ? { items, hasMore: true, nextCursor: `task:${lastId}` } : { items, hasMore: false, cursor }
-  if (lastId) return { items, hasMore: true, nextCursor: `task:${group}:${lastId}` }
-  return group + 1 < refs.length ? { items, hasMore: true, nextCursor: `task:${group + 1}:0` } : { ...ended, items }
+  return following("task", items, id(tasks.at(-1)?.id), end)
 }

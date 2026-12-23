@@ -217,7 +217,11 @@ b24 work activities create comment --subject deal:12 --subject person:crm:34 --t
 
 The portal gives comments one deal or lead per request, so a sync asks each open deal and lead in the copy, and each
 closed one that changed since the last sync. A comment does not change its deal: one left on a deal already won or
-lost, with nothing else changed, is read once the deal changes. An edited comment keeps its first text.
+lost, with nothing else changed, is read once the deal changes, if it is at most 90 days old by then. An edited
+comment keeps its first text until its deal changes.
+
+A sync does not see that an activity, a task or a comment was deleted in Bitrix24: it stays in the copy, and an open
+task stays open there.
 
 ### Ask `wcat` about a client
 
