@@ -238,10 +238,11 @@ export class BitrixTransport {
     })
     const deadline = timeLimit(6 * this.#timeoutMs)
     const signal = AbortSignal.any([deadline.signal, ...(this.#signal ? [this.#signal] : [])])
+    const cut = (error: unknown): never => {
+      throw this.#unanswered("download", signal.aborted ? signal.reason : error, { reads: true, key: undefined })
+    }
     try {
-      const response = await fetch(url.href, { method: "GET", redirect: "error", signal }).catch((error) => {
-        throw this.#unanswered("download", signal.aborted ? signal.reason : error, { reads: true, key: undefined })
-      })
+      const response = await fetch(url.href, { method: "GET", redirect: "error", signal }).catch(cut)
       end({ status: response.status })
       if (!response.ok)
         throw new CliError(
@@ -250,7 +251,7 @@ export class BitrixTransport {
           { reason: "bitrix.download-refused", status: response.status },
         )
       const size = Number(response.headers.get("content-length") ?? 0)
-      const bytes = size > maxBytes ? null : new Uint8Array(await response.arrayBuffer())
+      const bytes = size > maxBytes ? null : new Uint8Array(await response.arrayBuffer().catch(cut))
       if (!bytes || bytes.byteLength > maxBytes)
         throw new CliError("invalid_response", `the file is larger than ${Math.round(maxBytes / 1e6)} MB`, {
           reason: "bitrix.download-too-large",
