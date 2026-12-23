@@ -57,20 +57,26 @@ export const refuseSignInHere = (command: Command) => {
   refuseOffline(command, "the Bitrix24 portal")
 }
 
+/** One profile per portal user: two would each keep a copy of the same CRM. */
+const refuseTaken = (command: Command, account: string, user: string) => {
+  const { env, profile, keyring, settings } = contextOf(command)
+  refuseTakenCrmAccount(
+    IDENTITY,
+    B24_ACCOUNT,
+    { env, profile, profiles: settings.configuredProfiles, ...(keyring ? { keyring } : {}) },
+    { account, user },
+  )
+}
+
 /**
  * What `session start` proves before it keeps a webhook, and `setup apply` too: its address is one, no other profile
  * here uses it, and the portal answers who made it. Keeps nothing.
  */
 export const checkedWebhook = async (command: Command, address: string) => {
-  const { env, profile, keyring, settings, run } = contextOf(command)
+  const { run } = contextOf(command)
   const webhook = parseWebhook(address)
   const portal = new URL(webhook.origin).host
-  refuseTakenCrmAccount(
-    IDENTITY,
-    B24_ACCOUNT,
-    { env, profile, profiles: settings.configuredProfiles, ...(keyring ? { keyring } : {}) },
-    { account: portal, user: webhook.userId },
-  )
+  refuseTaken(command, portal, webhook.userId)
   const user = await run((events) => webhookUser(transportFor(command, webhook, events))).catch((error: unknown) => {
     if (
       isCliError(error) &&
@@ -148,7 +154,11 @@ const startWithApp = async (command: Command, args: StartArgs, storage: TokenSto
               }
             : {}),
       },
-      check: (auth) => webhookUser(transportFor(command, auth, events)),
+      check: async (auth) => {
+        const found = await webhookUser(transportFor(command, auth, events))
+        refuseTaken(command, host, String(found.id))
+        return found
+      },
     }),
   )
   tokens.remove(profile)
@@ -274,7 +284,10 @@ const endCommand = () =>
     .action(function (this: Command) {
       refuseUnderReadOnly(this, "session end")
       const { env, profile, tokens, keyring } = contextOf(this)
-      const ended = [...tokens.remove(profile), ...appStorage(env, profile, keyring).remove()]
+      // An application sign-in kept in a file ends also where no keyring answers; with neither kind found, a keyring
+      // that does not answer is an error, since the token may still be in it.
+      const app = appStorage(env, profile, keyring).remove()
+      const ended = [...app, ...(app.length ? tokens.remove(profile) : tokens.end(profile))]
       answer(this, { profile, ended: [...new Set(ended)] })
     })
 

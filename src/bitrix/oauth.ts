@@ -49,7 +49,9 @@ const withHost = (raw: string): string => {
     const entry: unknown = JSON.parse(raw)
     if (isRecord(entry) && typeof entry.origin === "string" && entry.host === undefined)
       return JSON.stringify({ ...entry, host: entry.origin })
-  } catch {}
+  } catch {
+    // Not JSON: `account.decode` refuses it with its own error.
+  }
   return raw
 }
 
@@ -148,7 +150,10 @@ const exchange = async (
         reason: "oauth.no-response",
       })
     }
-    const body: unknown = await response.json().catch(() => undefined)
+    const body: unknown = await response.json().catch(() => {
+      // Not JSON: the HTTP status below decides, and a 200 without a token is refused as one.
+      return undefined
+    })
     const error = isRecord(body) ? body.error : undefined
     if (!response.ok || error !== undefined) {
       const code = typeof error === "string" && CODE.test(error) ? error.toUpperCase() : undefined

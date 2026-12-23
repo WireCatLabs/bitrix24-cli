@@ -73,7 +73,7 @@ const people = () => ({
 })
 
 /** A portal signed in to as a local application, its CRM copied, and one pbx call in the store. */
-const setUp = async (more: Record<string, Reply | ((call: PortalCall) => Reply)> = {}) => {
+const setUp = async (more: Record<string, Reply | ((call: PortalCall) => Reply)> = {}, calls = 1) => {
   const crm = seededCrm({ ...people(), ...telephony(), ...more })
   const contact = crm.put("contact", {
     name: "Olga",
@@ -102,7 +102,7 @@ const setUp = async (more: Record<string, Reply | ((call: PortalCall) => Reply)>
   const store = await openB24Store(process.env)
   try {
     const accountId = await store.accounts.saveAccount({ provider: "asterisk", account: "office" }, { name: "Office" })
-    await pull(pbxSource, store.meetings, {
+    await pull(pbxSource(calls), store.meetings, {
       accountId,
       since: "2026-11-01T00:00:00Z",
       now: Date.parse("2026-11-12T00:00:00Z"),
@@ -126,24 +126,28 @@ const setUp = async (more: Record<string, Reply | ((call: PortalCall) => Reply)>
 
 const NONE = { joinedAt: null, leftAt: null, durationMs: null, sessions: null, metadata: {}, email: null }
 
-/** One answered call as pbx stores it: Asterisk's disposition and billed time, the extension and the caller. */
-const pbxSource: MeetingSource = {
+/** Answered calls as pbx stores them: Asterisk's disposition and billed time, the extension and the caller. */
+const pbxSource = (calls: number): MeetingSource => ({
   provider: "asterisk",
   name: "fake pbx",
-  meetings: async () => [
-    {
-      series: null,
-      occurrence: {
-        id: "1700000000.42",
-        seriesId: "1700000000.42",
-        title: "+79000000001 → 101",
-        startedAt: "2026-11-10T07:00:00.000Z",
-        endedAt: "2026-11-10T07:02:05.000Z",
-      },
-      call: { direction: "in", clientPhone: "+79000000001" },
-      metadata: { direction: "in", disposition: "ANSWERED", durationMs: 125_000, answeredMs: 118_000 },
-    } as unknown as SourceMeeting,
-  ],
+  overlapMs: 0,
+  meetings: async () =>
+    Array.from(
+      { length: calls },
+      (_, at) =>
+        ({
+          series: null,
+          occurrence: {
+            id: `1700000000.${42 + at}`,
+            seriesId: `1700000000.${42 + at}`,
+            title: "+79000000001 → 101",
+            startedAt: `2026-11-10T07:0${at}:00.000Z`,
+            endedAt: `2026-11-10T07:0${at + 2}:05.000Z`,
+          },
+          call: { direction: "in", clientPhone: "+79000000001" },
+          metadata: { direction: "in", disposition: "ANSWERED", durationMs: 125_000, answeredMs: 118_000 },
+        }) as unknown as SourceMeeting,
+    ),
   participants: async () => [
     { ...NONE, identityExternalId: "extension:101", displayName: "Front desk", externalId: "101", role: "manager" },
     {
@@ -159,6 +163,11 @@ const pbxSource: MeetingSource = {
   chat: async () => null,
   summary: async () => null,
   files: async () => null,
+})
+
+const ready = async (keyring: KeyringStore) => {
+  await allow(keyring)
+  expect((await b24(["work", "config", "set", "export_calls", "true"], { keyring })).code).toBe(0)
 }
 
 beforeEach(() => rmSync(process.env.WCB24_CONFIG_DIR as string, { recursive: true, force: true }))
@@ -273,11 +282,50 @@ describe("calls export writes other phone systems' calls onto the contact", () =
     expect((await b24(["work", "config", "set", "export_calls", "true"], { keyring })).code).toBe(0)
     const first = await b24(["work", "calls", "export", "--json"], { portal: app, keyring })
     expect((first.json().item as { failed: unknown[] }).failed).toHaveLength(1)
+    expect(first.code).not.toBe(0)
     const second = await b24(["work", "calls", "export", "--json"], { portal: app, keyring })
     expect(second.json().item).toMatchObject({
       exported: [{ meeting, call_id: "externalCall.fake1", activity_id: 950 }],
     })
     expect(crm.calls.filter(({ method }) => method === REGISTER)).toHaveLength(1)
+  })
+
+  it("never registers a call twice when two exports run at once", async () => {
+    const { app, crm, keyring } = await setUp({}, 2)
+    await ready(keyring)
+    const other: Awaited<ReturnType<typeof b24>>[] = []
+    const portal = {
+      fetch: async (url: string, init: RequestInit) => {
+        if (url.includes(REGISTER) && other.length === 0)
+          other.push(await b24(["work", "calls", "export", "--json"], { portal: app, keyring }))
+        return app.fetch(url, init)
+      },
+    }
+    const first = await b24(["work", "calls", "export", "--json"], { portal, keyring })
+    expect(first.code, first.err).toBe(0)
+    expect(other[0]?.json().error).toMatchObject({ reason: "file.locked" })
+    const sent = crm.calls.filter(({ method }) => method === REGISTER).map(({ body }) => body.EXTERNAL_CALL_ID)
+    expect(sent).toEqual(["wirecat:asterisk:1700000000.42", "wirecat:asterisk:1700000000.43"])
+  })
+
+  it("an export a refusal stops says which calls it wrote before", async () => {
+    let finished = 0
+    const { app, keyring } = await setUp(
+      {
+        [FINISH]: (call: PortalCall) =>
+          finished++ === 0
+            ? ok({ CALL_ID: call.body.CALL_ID, CRM_ACTIVITY_ID: 950 })
+            : { status: 403, body: { error: "ACCESS_DENIED", error_description: "fake refusal" } },
+      },
+      2,
+    )
+    await ready(keyring)
+    const ran = await b24(["work", "calls", "export", "--json"], { portal: app, keyring })
+    expect(ran.code).not.toBe(0)
+    expect(ran.json()).toMatchObject({
+      item: { exported: [{ activity_id: 950 }], failed: [{ code: "permission_error" }], not_tried: 0 },
+      meta: { complete: false, issues: [{ code: "permission_error" }] },
+    })
   })
 
   it("skips a call whose client is linked to no contact, with the reason", async () => {
@@ -328,6 +376,7 @@ describe("calls export writes other phone systems' calls onto the contact", () =
       exported: [],
       failed: [{ meeting, reason: "calls-export.outcome-unknown" }],
     })
+    expect(ran.code).not.toBe(0)
     expect(crm.calls.filter(({ method }) => method.startsWith("telephony."))).toEqual([])
   })
 })

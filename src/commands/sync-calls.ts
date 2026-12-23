@@ -18,6 +18,7 @@ export const syncCalls = (run: Run) => async (_parent: Command, sync: Command) =
   const { dryRun } = sync.optsWithGlobals<{ dryRun?: boolean }>()
   if (dryRun || flags.offline || fromFile<boolean>(settings, SYNC_CALLS, true).value !== true) return
   const out: string[] = []
+  const told: string[] = []
   let answer: { item?: { meetings?: number }; error?: { message?: string } } = {}
   // An MCP server's own levels reach a run only on its agent: the nested run needs one to be held to them.
   const agent = environment.agent && {
@@ -30,7 +31,7 @@ export const syncCalls = (run: Run) => async (_parent: Command, sync: Command) =
     },
   }
   const code = await run([profile, "meetings", "sync", "--json"], {
-    streams: { data: (text: string) => out.push(text), diagnostic: () => {} },
+    streams: { data: (text: string) => out.push(text), diagnostic: (text: string) => told.push(text) },
     tty: false,
     ...(environment.keyring ? { keyring: environment.keyring } : {}),
     ...(environment.fetch ? { fetch: environment.fetch } : {}),
@@ -41,8 +42,15 @@ export const syncCalls = (run: Run) => async (_parent: Command, sync: Command) =
   } as Parameters<Run>[1])
   if (!agent)
     try {
-      answer = JSON.parse(out.join("").trim() || "{}")
-    } catch {}
+      // An answer goes to stdout, an error to stderr as its last line.
+      const error = told
+        .join("\n")
+        .split("\n")
+        .findLast((line) => line.startsWith('{"error"'))
+      answer = JSON.parse(code === 0 ? out.join("") : (error ?? "{}"))
+    } catch {
+      // The exit code still says whether the calls were copied; only the reason is missing.
+    }
   if (code !== 0) {
     say(
       `calls not copied: ${answer.error?.message ?? "meetings sync failed"}; ` +

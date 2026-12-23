@@ -1196,7 +1196,7 @@ b24 search all <query> [options]
 | `--quick` | words and word starts only, for typing as you go: no meaning, no typo fixes, nothing written. |
 | `--timezone <zone>` | the IANA timezone for calendar date boundaries. |
 
-**Returns:** hit — kind, ref, provider, account, title, timestamp, excerpt, url, and 26 more; every field: b24 commands info search all
+**Returns:** hit — kind, ref, provider, account, title, timestamp, excerpt, url, and 29 more; every field: b24 commands info search all
 
 **Example:** `b24 work search all Example LLC`, `b24 work search all website --only crm --json`
 
@@ -1425,7 +1425,7 @@ b24 meetings sync [options]
 | `--query <query>` | store what `meetings list <query>` finds on the service and shows unstored; the sync's position stays. |
 | `--meeting <id>` | store one meeting as `meetings show` reads it, with its people, transcript, documents and files: its number, ref or the service's id. |
 
-**Returns:** meeting ingestion — meetings, participants, transcript_rows, summaries, warnings, timezone; every field: b24 commands info meetings sync
+**Returns:** meeting ingestion — meetings, participants, transcript_rows, summaries, warnings, failed, timezone, stopped, and 1 more; every field: b24 commands info meetings sync
 
 **Example:** `b24 work meetings sync --since-time 2026-11-01T00:00:00Z --json`
 
@@ -1515,7 +1515,7 @@ b24 models list [query]
 
 ### `b24 models download`
 
-download and verify one speech or embedding model
+download and verify one speech, embedding or reranker model
 
 **Changes something on this computer only.**
 
