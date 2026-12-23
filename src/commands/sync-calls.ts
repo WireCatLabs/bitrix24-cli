@@ -48,7 +48,9 @@ export const syncCalls = (run: Run) => async (_parent: Command, sync: Command) =
         .split("\n")
         .findLast((line) => line.startsWith('{"error"'))
       answer = JSON.parse(code === 0 ? out.join("") : (error ?? "{}"))
-    } catch {}
+    } catch {
+      // The exit code still says whether the calls were copied; only the reason is missing.
+    }
   if (code !== 0) {
     say(
       `calls not copied: ${answer.error?.message ?? "meetings sync failed"}; ` +

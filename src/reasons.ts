@@ -39,6 +39,14 @@ const OWN: [reason: string, code: string, message: string][] = [
   ["calls-export.ledger-unreadable", "conflict", "the list of calls already written to Bitrix24 cannot be read"],
   ["calls-export.outcome-unknown", "conflict", "an earlier run sent this call and got no answer"],
   ["calls-export.no-call-id", "invalid_response", "Bitrix24 registered a call but gave no CALL_ID"],
+  ["bitrix.download-refused", "provider_unavailable", "the server that holds the file refused the download"],
+  ["bitrix.download-too-large", "invalid_response", "the file is larger than b24 downloads"],
+  ["bitrix.foreign-link", "invalid_response", "the portal gave a download link b24 does not follow"],
+  ["bitrix.link-host-unknown", "provider_unavailable", "the host of the download link could not be found"],
+  ["body.invalid", "validation_error", "the request body is not one this method takes"],
+  ["recording.missing", "not_found", "the call has no recording on the portal"],
+  ["recording.not-audio", "invalid_response", "the portal sent something other than audio as the recording"],
+  ["id.invalid", "validation_error", "an id is a whole number, such as 7"],
   ...NAMED,
 ]
 

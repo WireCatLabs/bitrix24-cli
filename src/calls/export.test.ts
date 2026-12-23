@@ -130,6 +130,7 @@ const NONE = { joinedAt: null, leftAt: null, durationMs: null, sessions: null, m
 const pbxSource = (calls: number): MeetingSource => ({
   provider: "asterisk",
   name: "fake pbx",
+  overlapMs: 0,
   meetings: async () =>
     Array.from(
       { length: calls },
