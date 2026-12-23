@@ -392,7 +392,7 @@ export const bitrixCrmSource = (
         ? () => {
             const key = assignees.join(",")
             const kept = owned.get(key)
-            // A list renewed mid-round would shift the groups the page cursor counts, so it lasts a long round.
+            // One list a round: listing them again for each page would cost more than the round.
             if (kept && Math.abs(started - kept.at) < OWNERS_KEPT_MS) return kept.found
             const found = ownersOf(caller, assignees)
             found.catch(() => owned.delete(key))

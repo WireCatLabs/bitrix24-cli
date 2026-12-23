@@ -84,17 +84,17 @@ describe("Bitrix24 activities and tasks", () => {
     const owners = async () => ({ deal: deals, lead: ["9"] })
     const read = (page?: string) => readActivities(fake, NOW, SINCE, page, undefined, owners)
 
-    expect(await read(undefined)).toMatchObject({ nextCursor: "activity:0:41" })
+    expect(await read(undefined)).toMatchObject({ nextCursor: "activity:deal:1-50:41" })
     expect(fake.calls[0]?.params.filter).toMatchObject({
       BINDINGS: deals.slice(0, 50).map((owner) => ({ OWNER_TYPE_ID: 2, OWNER_ID: Number(owner) })),
     })
-    expect(await read("activity:0:41")).toMatchObject({ items: [], nextCursor: "activity:1:0" })
-    expect(await read("activity:1:0")).toMatchObject({ nextCursor: "activity:1:41" })
+    expect(await read("activity:deal:1-50:41")).toMatchObject({ items: [], nextCursor: "activity:deal:51-51:0" })
+    expect(await read("activity:deal:51-51:0")).toMatchObject({ nextCursor: "activity:deal:51-51:41" })
     expect(fake.calls[2]?.params.filter).toMatchObject({ BINDINGS: [{ OWNER_TYPE_ID: 2, OWNER_ID: 51 }] })
-    await read("activity:1:41")
-    expect(await read("activity:2:0")).toMatchObject({ nextCursor: "activity:2:41" })
+    expect(await read("activity:deal:51-51:41")).toMatchObject({ nextCursor: "activity:lead:9-9:0" })
+    expect(await read("activity:lead:9-9:0")).toMatchObject({ nextCursor: "activity:lead:9-9:41" })
     expect(fake.calls[4]?.params.filter).toMatchObject({ BINDINGS: [{ OWNER_TYPE_ID: 1, OWNER_ID: 9 }] })
-    expect(await read("activity:2:41")).toMatchObject({ nextCursor: "task:0" })
+    expect(await read("activity:lead:9-9:41")).toMatchObject({ nextCursor: "task:0" })
   })
 
   it("asks a contact's activity bound to a deal for its deals and leads", async () => {
@@ -111,6 +111,86 @@ describe("Bitrix24 activities and tasks", () => {
     const { items } = await readActivities(fake, NOW, SINCE, undefined, undefined, owners)
     expect(items.map(({ on }) => on)).toEqual([[{ kind: "deal", externalId: "12" }]])
     expect(fake.calls[1]?.params).toEqual({ activityId: 41 })
+  })
+
+  it("keeps an activity a colleague's lead owns on my deal it is bound to", async () => {
+    const fake = portal({
+      "crm.activity.list": () => ({ result: [{ ...ACTIVITY, OWNER_TYPE_ID: "1", OWNER_ID: "500" }] }),
+      "crm.activity.binding.list": () => ({
+        result: [
+          { entityTypeId: 1, entityId: 500 },
+          { entityTypeId: 2, entityId: 12 },
+        ],
+      }),
+    })
+    const owners = async () => ({ deal: ["12"], lead: [] })
+    const { items } = await readActivities(fake, NOW, SINCE, undefined, undefined, owners)
+    expect(items[0]?.on).toContainEqual({ kind: "deal", externalId: "12" })
+  })
+
+  it("a round resumed after the user's deals changed skips none of those left, in any list", async () => {
+    for (const [list, size] of [
+      ["activity", 50],
+      ["task", 50],
+      ["comment", 1],
+    ] as const) {
+      const asked = new Set<string>()
+      const note = (ids: unknown[]) => {
+        for (const one of ids) asked.add(String(one))
+        return []
+      }
+      const fake = portal({
+        "crm.activity.list": ({ filter }) => ({
+          result: note((filter as { BINDINGS: { OWNER_ID: number }[] }).BINDINGS.map((one) => one.OWNER_ID)),
+        }),
+        "tasks.task.list": ({ filter }) => ({
+          result: { tasks: note((filter as { UF_CRM_TASK: string[] }).UF_CRM_TASK.map((one) => one.slice(2))) },
+        }),
+        "crm.timeline.comment.list": ({ filter }) => ({ result: note([(filter as { ENTITY_ID: number }).ENTITY_ID]) }),
+      })
+      const deals = Array.from({ length: 2 * size + 1 }, (_, at) => String(at + 1))
+      const read = (page: string, deal: string[]) =>
+        readActivities(fake, NOW, SINCE, page, undefined, async () => ({ deal, lead: ["9000"] }))
+      const first = await read(`${list}:0`, deals)
+      // The first deal goes to a colleague between two runs.
+      const left = deals.slice(1)
+      let page = first
+      while (page.hasMore && page.nextCursor?.startsWith(list)) page = await read(page.nextCursor, left)
+      expect([list, [...asked].sort()]).toEqual([list, [...deals, "9000"].sort()])
+    }
+  })
+
+  it("a page cursor an earlier version saved starts its list over", async () => {
+    const fake = portal({ "crm.timeline.comment.list": () => ({ result: [] }) })
+    await readActivities(fake, NOW, SINCE, "comment:1:50", undefined, async () => ({ deal: ["12", "13"], lead: [] }))
+    expect(fake.calls[0]?.params).toMatchObject({ filter: { ENTITY_ID: 12 }, start: 0 })
+  })
+
+  it("a comment left on a quiet closed deal is read once the deal changes, or is open again", async () => {
+    const DAY = 86_400_000
+    const created = (days: number) => new Date(NOW - days * DAY).toISOString()
+    const fake = portal({
+      "crm.timeline.comment.list": () => ({
+        result: [
+          { ID: "59", CREATED: created(100), AUTHOR_ID: "7", COMMENT: "old" },
+          { ID: "60", CREATED: created(20), AUTHOR_ID: "7", COMMENT: "agreed" },
+        ],
+      }),
+    })
+    const read = async (changed: number, closed: boolean) => {
+      const owners = async () => ({
+        deal: ["12"],
+        lead: [],
+        closed: new Set(closed ? ["deal:12"] : []),
+        changed: new Map([["deal:12", NOW - changed * DAY]]),
+      })
+      const { items } = await readActivities(fake, NOW, NOW - DAY, "comment:0", undefined, owners)
+      return items.map(({ externalId }) => externalId)
+    }
+    expect(await read(30, true)).toEqual([])
+    expect(await read(0, true)).toEqual(["comment:60"])
+    expect(await read(0, false)).toEqual(["comment:60"])
+    expect(await read(30, false)).toEqual([])
   })
 
   it("goes straight to the tasks when the user has no deal or lead", async () => {
@@ -187,9 +267,9 @@ describe("Bitrix24 activities and tasks", () => {
     const owners = async () => ({ deal: deals, lead: ["9"] })
     const read = (page: string) => readActivities(fake, NOW, SINCE, page, undefined, owners)
 
-    expect(await read("task:0")).toMatchObject({ nextCursor: "task:1:0" })
+    expect(await read("task:0")).toMatchObject({ nextCursor: "task:lead:9-9:0" })
     expect(fake.calls[0]?.params.filter).toMatchObject({ UF_CRM_TASK: deals.map((one) => `D_${one}`) })
-    expect(await read("task:1:0")).toMatchObject({ hasMore: true, nextCursor: "comment:0:0" })
+    expect(await read("task:lead:9-9:0")).toMatchObject({ hasMore: true, nextCursor: "comment:0" })
     expect(fake.calls[1]?.params.filter).toMatchObject({ UF_CRM_TASK: ["L_9"] })
   })
 
@@ -211,21 +291,23 @@ describe("Bitrix24 activities and tasks", () => {
     const owners = async () => ({
       deal: ["12", "13", "14"],
       lead: ["9"],
-      closed: new Map([
+      closed: new Set(["deal:13", "deal:14"]),
+      changed: new Map([
+        ["deal:12", Date.UTC(2026, 9, 1)],
         ["deal:13", Date.UTC(2026, 9, 1)],
         ["deal:14", Date.UTC(2026, 10, 5)],
       ]),
     })
     const read = (page: string) => readActivities(fake, NOW, SINCE, page, undefined, owners)
 
-    expect(await read("comment:0:0")).toMatchObject({ items: [], nextCursor: "comment:0:50" })
+    expect(await read("comment:0")).toMatchObject({ items: [], nextCursor: "comment:deal:12-12:50" })
     expect(fake.calls[0]?.params).toEqual({
       filter: { ENTITY_ID: 12, ENTITY_TYPE: "deal" },
       select: ["ID", "CREATED", "AUTHOR_ID", "COMMENT"],
       order: { ID: "ASC" },
       start: 0,
     })
-    const second = await read("comment:0:50")
+    const second = await read("comment:deal:12-12:50")
     expect(second.items).toEqual([
       {
         externalId: "comment:51",
@@ -239,9 +321,9 @@ describe("Bitrix24 activities and tasks", () => {
         on: [{ kind: "deal", externalId: "12" }],
       },
     ])
-    expect(second).toMatchObject({ nextCursor: "comment:1:0" })
-    expect(await read("comment:1:0")).toMatchObject({ items: [{ on: [{ kind: "deal", externalId: "14" }] }] })
-    expect(await read("comment:2:0")).toMatchObject({
+    expect(second).toMatchObject({ nextCursor: "comment:deal:14-14:0" })
+    expect(await read("comment:deal:14-14:0")).toMatchObject({ items: [{ on: [{ kind: "deal", externalId: "14" }] }] })
+    expect(await read("comment:lead:9-9:0")).toMatchObject({
       items: [{ on: [{ kind: "lead", externalId: "9" }] }],
       hasMore: false,
       cursor: String(NOW),
@@ -261,7 +343,7 @@ describe("Bitrix24 activities and tasks", () => {
     expect(await readActivities(fake, NOW, SINCE, "task:0", context, owners)).toEqual({
       items: [],
       hasMore: true,
-      nextCursor: "comment:0:0",
+      nextCursor: "comment:0",
     })
     expect(gaps).toHaveLength(1)
   })
