@@ -206,6 +206,7 @@ are skipped: they are in Bitrix24 already.
 Each call is registered and finished with `telephony.externalCall.register` and `telephony.externalCall.finish`, with
 no new CRM record, no call card and no chat message. b24 keeps the calls it wrote in its state folder, under
 `calls-export/<portal>.json`, so a second run never writes a call again. Bitrix24 itself only notices a repeat within 30
-minutes.
+minutes. One export runs at a time for a portal: a second one is refused until the first ends. A call that could not be
+written is listed under `failed`, and the command then exits with an error code.
 
 To stop it: `b24 work config set export_calls false`. Nothing written to the portal is taken back.

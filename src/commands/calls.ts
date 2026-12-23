@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { CliError } from "@wirecat/cli-base"
 import { annotate } from "@wirecat/cli-base/commands"
 import {
+  acquireLock,
   fromFile,
   guardedWrite,
   guardFor,
@@ -149,8 +150,6 @@ const exportCommand = () =>
         )
       }
       const auth = storedSignIn(this)
-      const plan = await planFor(env, new URL(auth.origin).host, options)
-      const { ledger, pending } = plan
       const application = "accessToken" in auth
       if (!on)
         throw new CliError(
@@ -185,23 +184,41 @@ const exportCommand = () =>
         levelOf,
         CALLS_LOG_KEYS,
       )
-      const { logCalls } = await import("../calls/log.js")
-      const report = await run((events) => {
-        const portal = transportFor(this, auth, events)
-        return logCalls({ planned: pending, skipped: plan.skipped }, ledger, async (method, body) => {
-          const request = { chatId: null, kind: "edit" as const, key: KEY, operationId: newOperationId() }
-          guard.refuse(request)
-          const answer = await guardedWrite(guard, request, () =>
-            portal.call(method, body, { idempotencyKey: request.operationId }),
-          )
-          return (answer.result ?? {}) as Record<string, unknown>
+      const { ledgerPath, logCalls } = await import("../calls/log.js")
+      const host = new URL(auth.origin).host
+      // Held from the reading of the list of written calls to its last save: a second run would register a call twice.
+      const held = await acquireLock(`${ledgerPath(env, host)}.lock`)
+      try {
+        const plan = await planFor(env, host, options)
+        const report = await run((events) => {
+          const portal = transportFor(this, auth, events)
+          return logCalls({ planned: plan.pending, skipped: plan.skipped }, plan.ledger, async (method, body) => {
+            const request = { chatId: null, kind: "edit" as const, key: KEY, operationId: newOperationId() }
+            guard.refuse(request)
+            const answer = await guardedWrite(guard, request, () =>
+              portal.call(method, body, { idempotencyKey: request.operationId }),
+            )
+            return (answer.result ?? {}) as Record<string, unknown>
+          })
         })
-      })
-      renderAnswer(
-        this,
-        outputFor(this),
-        itemOf({ ...report, already_exported: report.already_exported + plan.alreadyExported }),
-      )
+        renderAnswer(
+          this,
+          outputFor(this),
+          itemOf(
+            { ...report, already_exported: report.already_exported + plan.alreadyExported },
+            report.failed.length
+              ? {
+                  meta: {
+                    complete: false,
+                    issues: report.failed.map(({ code, meeting }) => ({ code, source: `meeting ${meeting}` })),
+                  },
+                }
+              : {},
+          ),
+        )
+      } finally {
+        await held.release()
+      }
     })
 
 export const callsCommand = (): Command =>

@@ -182,7 +182,12 @@ describe("logCalls", () => {
       },
     )
     expect(odd.failed).toEqual([
-      { meeting: 1, reason: "unexpected", message: "the call could not be written to Bitrix24" },
+      {
+        meeting: 1,
+        code: "provider_error",
+        reason: "unexpected",
+        message: "the call could not be written to Bitrix24",
+      },
     ])
   })
 

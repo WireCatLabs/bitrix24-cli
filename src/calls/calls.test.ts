@@ -244,6 +244,31 @@ describe("recordings", () => {
   })
 })
 
+describe("a recording cut off mid-download", () => {
+  it("is reported, and its call and the later ones are saved", async () => {
+    expect((await b24(["work", "config", "set", "download_recordings", "true"])).code).toBe(0)
+    const portal = portalWith([row(1, { CALL_RECORD_URL: LINK, RECORD_FILE_ID: 42 }), row(2)])
+    const cut = {
+      fetch: async (url: string, init: RequestInit) =>
+        url.includes("download.json")
+          ? new Response(
+              new ReadableStream({
+                start: (body) => {
+                  body.enqueue(new Uint8Array([1]))
+                  body.error(new TypeError("terminated"))
+                },
+              }),
+            )
+          : portal.fetch(url, init),
+    }
+    const ran = await b24(["work", "meetings", "sync", "--json"], { portal: cut })
+    expect(ran.code, ran.err).toBe(0)
+    expect(ran.err).toContain("could not reach Bitrix24")
+    const listed = (await b24(["work", "meetings", "list", "--json"])).json() as { items: unknown[] }
+    expect(listed.items).toHaveLength(2)
+  })
+})
+
 describe("meetings sync --meeting copies the one call the owner names", () => {
   const audio: Reply = { text: AUDIO, headers: { "content-type": "audio/mpeg" } }
 
@@ -1024,6 +1049,7 @@ describe("sync brings the calls too", () => {
     const ran = await b24(["work", "sync", "--json"], { portal: refused })
     expect(ran.code, ran.err).toBe(0)
     expect(ran.err).toContain("calls not copied")
+    expect(ran.err).not.toContain("meetings sync failed")
     expect(ran.err).toContain("config set sync_calls false")
     expect((await b24(["work", "config", "set", "sync_calls", "false"])).code).toBe(0)
     const off = portalWith([row(1)])

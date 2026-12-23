@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { CliError, resolvePaths } from "@wirecat/cli-base"
+import { CliError, type ErrorCode, resolvePaths } from "@wirecat/cli-base"
 import type { Meeting, MeetingDetails, MessageStore } from "@wirecat/cli-core"
 import { IDENTITY } from "../identity.js"
 
@@ -217,14 +217,20 @@ export interface LogReport {
   exported: { meeting: number; call_id: string; activity_id: number | null }[]
   already_exported: number
   skipped: SkippedCall[]
-  failed: { meeting: number; reason: string; message: string }[]
+  /** Calls left when an error stopped the run after it had written or failed others. */
+  not_tried?: number
+  failed: { meeting: number; code: ErrorCode; reason: string; message: string }[]
 }
+
+/** The next call would end the same way, or must not be sent. */
+const STOPPING: readonly ErrorCode[] = ["cancelled", "permission_error", "outcome_unknown"]
 
 type Send = (method: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>
 
 /**
  * Each planned call: `register`, then `finish`, the ledger written after each, so a run stopped between the two
- * finishes that call next time and never registers it again.
+ * finishes that call next time and never registers it again. An error that stops the run is thrown only when there is
+ * nothing to report yet: after that it ends the report, which names the calls already written.
  */
 export const logCalls = async (
   plan: { planned: PlannedCall[]; skipped: SkippedCall[] },
@@ -233,7 +239,7 @@ export const logCalls = async (
   now: () => Date = () => new Date(),
 ): Promise<LogReport> => {
   const report: LogReport = { exported: [], already_exported: 0, skipped: plan.skipped, failed: [] }
-  for (const call of plan.planned) {
+  for (const [at, call] of plan.planned.entries()) {
     let row = ledger.get(call.key)
     if (row?.finished_at) {
       report.already_exported++
@@ -243,6 +249,7 @@ export const logCalls = async (
       if (row && !row.call_id) {
         report.failed.push({
           meeting: call.meeting,
+          code: "outcome_unknown",
           reason: "calls-export.outcome-unknown",
           message: `an earlier run sent this call and got no answer; check the contact in Bitrix24, then drop its line from the list of written calls`,
         })
@@ -273,13 +280,15 @@ export const logCalls = async (
       await ledger.put(call.key, row)
       report.exported.push({ meeting: call.meeting, call_id: callId, activity_id: row.activity_id ?? null })
     } catch (error) {
-      if (error instanceof CliError && ["cancelled", "permission_error", "outcome_unknown"].includes(error.code))
-        throw error
+      const stops = error instanceof CliError && STOPPING.includes(error.code)
+      if (stops && report.exported.length + report.failed.length === 0) throw error
       report.failed.push({
         meeting: call.meeting,
+        code: error instanceof CliError ? error.code : "provider_error",
         reason: error instanceof CliError ? String(error.details.reason ?? error.code) : "unexpected",
         message: error instanceof CliError ? error.message : "the call could not be written to Bitrix24",
       })
+      if (stops) return { ...report, not_tried: plan.planned.length - at - 1 }
     }
   }
   return report
