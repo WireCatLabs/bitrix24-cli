@@ -25,8 +25,10 @@ const check: SetupCheck = async ({ command, secrets }) => {
     const typed = secrets.token.trim()
     if (!typed) throw new CliError("validation_error", "no webhook address was given", { param: "webhook" })
     const { portal, user, account } = await checkedWebhook(command, typed)
-    const { env, profile, keyring } = contextOf(command)
-    // A request prefers an application's sign-in to the webhook, so it would hide the webhook just proven.
+    const { env, profile, keyring, tokens } = contextOf(command)
+    // A request prefers an application's sign-in to the webhook, so it would hide the webhook just proven. The webhook
+    // is saved first, as `session start` does: a save that fails leaves the application's sign-in in place.
+    tokens.write(profile, typed)
     appStorage(env, profile, keyring).remove()
     return { portal, user, keep: { secrets: { token: typed }, account } }
   }

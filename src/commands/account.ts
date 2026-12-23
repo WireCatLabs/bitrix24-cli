@@ -1,5 +1,6 @@
 import type { KeyringStore } from "@wirecat/cli-base"
 import { type CrmAccountOptions, ProfileTokenStore, recalledAccount } from "@wirecat/cli-core"
+import { appStorage } from "../bitrix/oauth.js"
 import { parseWebhook } from "../bitrix/webhook.js"
 import { configuration } from "../config.js"
 import { IDENTITY } from "../identity.js"
@@ -11,11 +12,19 @@ const rememberedOf = (profile: string, env: NodeJS.ProcessEnv) => {
   return parts?.[1] && parts[2] ? { account: parts[1], user: parts[2] } : undefined
 }
 
-/** The portal and user of a profile's saved webhook; one from `WCB24_TOKEN` is no profile's own. */
+/** The portal and user of a profile's saved sign-in, either kind; a webhook from `WCB24_TOKEN` is no profile's own. */
 const savedOf = (profile: string, env: NodeJS.ProcessEnv, keyring: KeyringStore | undefined) => {
   const stored = new ProfileTokenStore({ app: IDENTITY, env, ...(keyring ? { keyring } : {}), warn: () => {} }).read(
     profile,
   )
+  let app: { host: string; userId: string } | undefined
+  try {
+    app = appStorage(env, profile, keyring).read()?.account
+  } catch (error) {
+    // A keyring that does not answer hides no application sign-in of a profile whose webhook a file holds.
+    if (!stored) throw error
+  }
+  if (app) return { account: new URL(app.host).host, user: app.userId }
   if (!stored || stored.source === "environment") return undefined
   const webhook = parseWebhook(stored.secret)
   return { account: new URL(webhook.origin).host, user: webhook.userId }
