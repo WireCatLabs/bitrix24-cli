@@ -169,6 +169,25 @@ describe("a profile signed in with a local application", () => {
     expect(ended.json().item).toMatchObject({ state: "missing", kind: null })
   })
 
+  it("is refused in a second profile, by either kind of sign-in, and keeps nothing there", async () => {
+    const { keyring } = await signIn()
+    const again = await b24(["home", ...START.slice(1)], {
+      keyring,
+      portal: fakeApp(people()),
+      stdin: FAKE_CLIENT_SECRET,
+      ...pasting(),
+    })
+    const webhook = await b24(["home", "session", "start", "--json"], { keyring, portal: people(), stdin: FAKE_HOOK })
+    for (const ran of [again, webhook])
+      expect(JSON.parse(ran.err.trim().split("\n").at(-1) ?? "").error).toMatchObject({
+        code: "conflict",
+        reason: "session.duplicate",
+      })
+    expect(keyring.get("bitrix24-cli", "oauth:bitrix24:home")).toBeNull()
+    expect(keyring.get("bitrix24-cli", "token:home")).toBeNull()
+    expect((await signIn(fakeApp(people()), keyring)).ran.code).toBe(0)
+  })
+
   it("goes back to a webhook when one is set, which forgets the application's sign-in", async () => {
     const { keyring } = await signIn()
     const ran = await b24(["work", "session", "start", "--json"], { keyring, portal: people(), stdin: FAKE_HOOK })

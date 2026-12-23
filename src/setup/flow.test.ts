@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type KeyringStore, memoryKeyring } from "@wirecat/cli-base"
@@ -157,6 +157,23 @@ describe("the setup flow", () => {
     expect([saved.code, saved.error()]).toEqual([0, undefined])
     expect(saved.keyring.get("bitrix24-cli", "token:work")).toBe(FAKE_HOOK)
     expect(saved.keyring.get(...APP_ENTRY)).toBeNull()
+  })
+
+  it("**a webhook that cannot be saved leaves the application's sign-in in place**", async () => {
+    const inner = memoryKeyring({ [APP_KEY]: "app sign-in" })
+    const keyring: KeyringStore = {
+      get: (service, account) => inner.get(service, account),
+      set: (service, account, value) => {
+        if (account === "token:work") throw new Error("keyring locked")
+        inner.set(service, account, value)
+      },
+      delete: (service, account) => inner.delete(service, account),
+    }
+    const env = configs()
+    writeFileSync(join(env.WCB24_CONFIG_DIR, "credentials.json"), "not json")
+    const failed = await apply({ webhook: FAKE_HOOK }, { keyring, env })
+    expect(failed.code).not.toBe(0)
+    expect(inner.get(...APP_ENTRY)).toBe("app sign-in")
   })
 
   it("**a blank address is refused and leaves the kept one alone**", async () => {
